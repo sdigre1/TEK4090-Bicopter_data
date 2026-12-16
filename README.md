@@ -23,7 +23,7 @@ When you add a new kind of data, give it its own folder and add a line to this t
 First time only, download a copy:
 
 ```bash
-git clone <repository URL>
+git clone https://github.com/sdigre1/TEK4030-Bicopter_data.git
 ```
 
 Each time you start working, fetch everyone else's changes:
