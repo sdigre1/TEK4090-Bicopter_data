@@ -1,0 +1,11 @@
+# Store data files exactly as they are: no line-ending conversion
+# between Windows, macOS and Linux.
+*.csv  -text
+*.tsv  -text
+*.txt  -text
+*.dat  -text
+
+# Binary data formats
+*.mat  binary
+*.xlsx binary
+*.bin  binary

@@ -1,0 +1,19 @@
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor settings
+.vscode/
+.idea/
+
+# Temporary and lock files
+~$*
+*.tmp
+*.asv
+
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
