@@ -1,6 +1,8 @@
 # ARX identification runs
 
+durr = 2000
 Four open-loop system identification runs on the bicopter rig. All runs use `arx(data,[16 16 0])` at a 0.01 s sample time.
+
 
 ## Summary
 
