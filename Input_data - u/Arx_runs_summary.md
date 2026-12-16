@@ -1,4 +1,10 @@
 # ARX identification run, test 1
+| Samples `dur`        | 2000          | set in Task 3                              |
+| Sample time `ts`     | 0.01 s        | 100 Hz                                     |
+| Record length        | 20.00 s       | `dur` x `ts`                               |
+| Fit to estimation data    | 77.33 %                  |
+
+
 
 Open-loop system identification on the bicopter rig, single run retained. Model fitted with `arx(data,[16 16 0])`.
 
