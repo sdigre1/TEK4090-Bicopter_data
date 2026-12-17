@@ -1,4 +1,4 @@
-# ARX model G68 at Ts = 0.02 s
+# ARX model G66 at Ts = 0.02 s
 
 Open-loop system identification on the bicopter rig, fitted at a decimated sample rate of 0.02 s. Hardware sampled at 0.01 s throughout and was not modified.
 
@@ -7,7 +7,7 @@ Open-loop system identification on the bicopter rig, fitted at a decimated sampl
 ```matlab
 data = detrend(data);
 d2   = detrend(iddata(data.y(1:2:end), data.u(1:2:end), 0.02));
-G68  = arx(d2, [5 5 1])
+G66  = arx(d2, [5 5 1])
 ```
 
 Decimation keeps every second sample of the original record and multiplies `Ts` by 2. No new experiment was run.
