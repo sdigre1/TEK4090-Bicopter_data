@@ -4,7 +4,8 @@ clear;
 clc;
 close all;
 
-rng(1);
+Seed = 1;
+rng(Seed);
 
 
 %% Load identified model (MPC and Kalman filter)
@@ -109,6 +110,7 @@ u = zeros(1,N);
 uncertainty = zeros(1,N);
 
 solver_failure = false(1,N);
+solver_iterations = zeros(1,N);
 
 
 %% Closed-loop simulation
@@ -152,6 +154,7 @@ for k = 1:N
 
     % Calculate optimal control input
     [u(k),info] = mpcmove(mpcobj,xmpc,[],r(k));
+    solver_iterations(k) = info.Iterations;
 
     % Record MPC solver failures
     solver_failure(k) = info.Iterations <= 0;
@@ -209,6 +212,7 @@ Solver_failures = sum(solver_failure);
 
 results = table( ...
     string(model_name), ...
+    Seed, ...
     RMSE_tracking, ...
     Max_tracking_error, ...
     RMSE_estimation, ...
@@ -312,7 +316,7 @@ save(['Nominal_' model_name '.mat'], ...
     'model_name','Ts','t','r', ...
     'x_true','x_est','y_true','y_meas','y_est','u', ...
     'tracking_error','estimation_error', ...
-    'uncertainty','solver_failure','results');
+    'uncertainty','solver_failure','solver_iterations','results');
 
 
 %% Save results to CSV file

@@ -103,10 +103,10 @@ measurement is unavailable, it propagates the state and covariance without
 the correction. `Test_Kalman_Filter.m` demonstrates this with a simulated
 measurement outage from 5 to 9 seconds and fixed `Q` and `R` values.
 
-This provides the Kalman estimator component. In the strict control-theory
-sense, LQG combines a Kalman filter with an LQR controller; the current closed
-loop uses MPC, and no separate LQR implementation is present. Describe the
-current setup as Kalman-filter-based MPC unless an LQR controller is added.
+The comparison in [`6_LQG_vs_MPC_Holdover/`](../6_LQG_vs_MPC_Holdover/) pairs
+this estimator with the LQR feedback in `create_lqg.m` to implement LQG. Its
+MPC case uses the same Kalman predictor, so the experiment compares control
+strategies rather than estimator algorithms.
 
 ## 8. Implement the MPC controller
 
@@ -135,19 +135,21 @@ result.
 ## 10. Implement jamming
 
 **Status: Partial.** The Kalman filter demonstration has a measurement-outage
-interval, but the nominal MPC validation does not include jamming and
-`test_mpc_kalman.m` marks measurements as always available. Extend the
-closed-loop test so the sensor/measurement availability changes during a
-defined jamming interval, while retaining the true plant output for scoring.
-Document the assumed effect of jamming and use the same outage schedule when
-comparing estimators.
+interval. The LQG-versus-MPC comparison in
+[`6_LQG_vs_MPC_Holdover/`](../6_LQG_vs_MPC_Holdover/) also supports an outage
+that starts at a configured time and continues to the end of the simulation.
+The nominal MPC validation remains outage-free. The comparison guide describes
+how to enable jamming; retain the true plant output for scoring and use the
+same outage schedule for both controllers. A configurable outage end time is
+not yet implemented.
 
 ## 11. Implement model-based holdover and a baseline estimator
 
 **Status: Partial.** The Kalman predictor already continues to propagate its
-state when measurements are unavailable, which is a building block for
-model-based holdover. The repository does not yet include a closed-loop
-holdover comparison or a baseline estimator.
+state when measurements are unavailable. The comparison scripts in
+[`6_LQG_vs_MPC_Holdover/`](../6_LQG_vs_MPC_Holdover/) evaluate LQG (LQR plus
+Kalman filtering) and MPC (with the same Kalman predictor) in closed loop
+during an outage. They do not compare against a separate baseline estimator.
 
 Define the baseline explicitly before comparing it with the model-based
 estimator. Specify what information it is allowed to use during an outage and
@@ -157,20 +159,24 @@ the results.
 
 ## 12. Calculate holdover time and propagate model uncertainty
 
-**Status: Partial.** The Kalman code propagates state covariance `P` using the
-selected process covariance `Q`, and the filter demo plots output uncertainty.
-The repository does not calculate a holdover-time result, and this covariance
-propagation does not by itself represent uncertainty in the identified model
+**Status: Partial.** The comparison calculates holdover time as the elapsed
+time from the first unavailable measurement to the first unacceptable
+closed-loop sample. Its current failure criterion is an angle-limit,
+input-limit, or numerical violation. See the comparison guide for important
+limitations. The Kalman code also propagates state covariance `P` using the
+selected process covariance `Q`, and the filter demo plots output uncertainty;
+this does not by itself represent uncertainty in the identified model
 parameters.
 
-Before calculating holdover time, define an operational failure criterion,
-such as an error or uncertainty limit. Measure the elapsed time from the
-start of jamming until that criterion is reached, and report it for both the
-model-based estimator and baseline across `ARX1`, `ARX2`, and `ARX3`. To
-propagate model uncertainty, include uncertainty in the identified dynamics
-(for example, through parameter covariance or a documented ensemble of
-models), not only state/process uncertainty. Record assumptions and repeat
-stochastic tests with multiple seeds where appropriate.
+The comparison currently defines failure as an angle-limit, input-limit, or
+numerical violation; confirm that this operational criterion matches the
+research question before interpreting results. Report results by controller,
+identified model, and random seed. A separate baseline estimator is still
+needed for estimator comparisons. To propagate model uncertainty, include
+uncertainty in the identified dynamics (for example, through parameter
+covariance or a documented ensemble of models), not only state/process
+uncertainty. Record assumptions and repeat stochastic tests with multiple
+seeds where appropriate.
 
 ## Reproducibility checklist
 

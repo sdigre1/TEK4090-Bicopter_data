@@ -21,8 +21,9 @@ Quick navigation:
    [`models/identified/`](models/identified/).
 4. Use the Kalman filter in [`4_Kalman_Filter/`](4_Kalman_Filter/) and the MPC
    scripts in [`5_MPC_Controller/`](5_MPC_Controller/) for controller tests.
-5. Extend nominal validation with jamming, baseline/holdover comparisons, and
-   uncertainty-based holdover-time calculations.
+5. Compare LQG and MPC holdover performance in
+   [`6_LQG_vs_MPC_Holdover/`](6_LQG_vs_MPC_Holdover/). Its guide explains the
+   outage settings, holdover metric, and result interpretation.
 
 `data/input_u/test.csv` is currently only a placeholder, not an experiment
 dataset.
@@ -36,6 +37,7 @@ dataset.
 | `3_Discrete_time_ARX_models/` | ARX experiment notes, model comparisons, and coefficients |
 | `4_Kalman_Filter/` | Kalman filter function and filter simulation |
 | `5_MPC_Controller/` | MPC setup, simulations, and closed-loop validation |
+| `6_LQG_vs_MPC_Holdover/` | LQG-versus-MPC closed-loop comparison and holdover analysis |
 | `docs/` | Project workflow and documentation |
 
 ## Running the MATLAB scripts
