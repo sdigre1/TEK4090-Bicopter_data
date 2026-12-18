@@ -1,43 +1,82 @@
 # BiCopter
 
-Experiment data for the BiCopter project.
+This repository records the data, models, and MATLAB work for the BiCopter
+project. The workflow is organized from experimental inputs through model
+identification, state estimation, and controller testing.
 
-## Folder structure
+## Project workflow
 
-| Folder | Contents |
+The project proceeds from I/O data collection and ARX identification through
+state estimation, MPC, nominal closed-loop validation, jamming tests, and
+holdover evaluation. The full 12-step process, including which steps are
+implemented or still planned, is in [`docs/workflow.md`](docs/workflow.md).
+
+Quick navigation:
+
+1. Collect synchronized input and output data in
+   [`data/input_u/`](data/input_u/) and (when added) `data/measurements/`.
+2. Identify ARX models and document the experiment in
+   [`3_Discrete_time_ARX_models/`](3_Discrete_time_ARX_models/).
+3. Compare the identification-quality variants `ARX1`, `ARX2`, and `ARX3` in
+   [`models/identified/`](models/identified/).
+4. Use the Kalman filter in [`4_Kalman_Filter/`](4_Kalman_Filter/) and the MPC
+   scripts in [`5_MPC_Controller/`](5_MPC_Controller/) for controller tests.
+5. Extend nominal validation with jamming, baseline/holdover comparisons, and
+   uncertainty-based holdover-time calculations.
+
+`data/input_u/test.csv` is currently only a placeholder, not an experiment
+dataset.
+
+## Folder guide
+
+| Path | Contents |
 |---|---|
-| `ARX_model_data/` | Data used for, or produced by, ARX model identification |
-| `Input_data - u/` | Input signals (u) applied in the experiments |
+| `data/input_u/` | Excitation/input data |
+| `models/identified/` | Identified state-space models (`ARX1.mat`–`ARX3.mat`) |
+| `3_Discrete_time_ARX_models/` | ARX experiment notes, model comparisons, and coefficients |
+| `4_Kalman_Filter/` | Kalman filter function and filter simulation |
+| `5_MPC_Controller/` | MPC setup, simulations, and closed-loop validation |
+| `docs/` | Project workflow and documentation |
 
-When you add a new kind of data, give it its own folder and add a line to this table.
+## Running the MATLAB scripts
+
+The scripts use paths relative to their folders. In MATLAB, make the relevant
+script folder the current folder before running a script. The code uses
+System Identification, Control System, and Model Predictive Control toolbox
+functions.
 
 ## Adding data
 
-- **One file per experiment run.** Use names that sort well and say what the file is, for example `2026-12-16_step_input_run01.csv`.
-- **Write down the conditions.** For each run, record the date, setup, parameters and anything unusual. Put this in a short `.md` or `.txt` file next to the data, or in a `notes` column.
-- **Never change raw data after it is committed.** Save processed or cleaned versions as new files, for example in a `processed/` folder.
-- **File size.** GitHub rejects files over 100 MB and warns about files over 50 MB. If a file is that big, ask before committing it so we can switch it to Git LFS.
+- Keep raw measurements unchanged after committing them. Save processed data
+  separately and describe how it was produced.
+- Use descriptive names that sort well, such as
+  `2026-12-16_step_input_run01.csv`.
+- Record the date, setup, sample time, parameters, and anything unusual next
+  to each experiment's data.
+- Ask before committing files approaching GitHub's 50 MB warning or 100 MB
+  hard limit; Git LFS may be appropriate.
 
 ## Working with the repository
 
-First time only, download a copy:
+First time only, clone the repository:
 
 ```bash
 git clone https://github.com/sdigre1/TEK4030-Bicopter_data.git
 ```
 
-Each time you start working, fetch everyone else's changes:
+Before working, fetch teammates' changes:
 
 ```bash
 git pull
 ```
 
-To share new data:
+To share changes:
 
 ```bash
 git add <files or folder>
-git commit -m "Add step-response runs from 2026-12-16"
+git commit -m "Describe the experiment or analysis"
 git push
 ```
 
-If `git push` is rejected because someone else pushed first, run `git pull` and then `git push` again.
+If a push is rejected because someone else pushed first, run `git pull` and
+then try `git push` again.
