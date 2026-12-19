@@ -12,7 +12,7 @@ rng(Seed);
 
 model_name = 'ARX1'; % Change to ARX2 or ARX3 for each experiment
 
-model = load(['../models/identified/' model_name '.mat']);
+model = load(['../Identified_Models/' model_name '.mat']);
 
 A = model.A;
 B = model.B;
@@ -27,7 +27,7 @@ nx = size(A,1);
 
 % Keep ARX1 as the reference plant for all experiments
 
-plant = load('../models/identified/ARX1.mat');
+plant = load('../Identified_Models/ARX1.mat');
 
 A_plant = plant.A;
 B_plant = plant.B;
@@ -54,8 +54,8 @@ P = eye(nx);
 
 %% Kalman filter covariance matrices
 
-Q = 1e-5 * eye(nx);
-R = 1e-4;
+Q = 1e-4 * eye(nx);
+R = 3e-4;
 
 
 %% Reference plant and sensor noise
@@ -69,11 +69,6 @@ LQ = chol(Q_plant,'lower');
 %% Create MPC controller
 
 mpcobj = create_mpc(A,B,C,D,Ts);
-
-% Selected MPC weights
-mpcobj.Weights.OutputVariables = 5;
-mpcobj.Weights.ManipulatedVariables = 0;
-mpcobj.Weights.ManipulatedVariablesRate = 0.1;
 
 % Initialize MPC state
 xmpc = mpcstate(mpcobj);
@@ -316,7 +311,7 @@ save(['Nominal_' model_name '.mat'], ...
     'model_name','Ts','t','r', ...
     'x_true','x_est','y_true','y_meas','y_est','u', ...
     'tracking_error','estimation_error', ...
-    'uncertainty','solver_failure','solver_iterations','results');
+    'uncertainty','solver_failure','results');
 
 
 %% Save results to CSV file

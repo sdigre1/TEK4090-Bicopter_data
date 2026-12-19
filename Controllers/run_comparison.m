@@ -4,11 +4,6 @@ clear;
 clc;
 close all;
 
-%% Add shared project functions
-
-addpath('../4_Kalman_Filter');
-addpath('../5_MPC_Controller');
-
 
 %% Select identified models
 
@@ -22,11 +17,11 @@ controllers = {'MPC','LQG'};
 
 %% Experimental settings
 
-run_jamming = true;
+run_jamming = false;
 
 jam_start = 5;
 
-seeds = 1;
+seeds = 301:330;
 
 
 %% Initialize results
@@ -114,13 +109,12 @@ for m = 1:length(models)
             Solver_failures = sum(sim.solver_failure);
 
 
-            %% Count actuator saturation
+            %% Count samples at actuator limits
 
             Saturation_samples = sum( ...
-                sim.u_requested > sim.u_max + 1e-8 | ...
-                sim.u_requested < sim.u_min - 1e-8);
-
-
+                sim.u >= sim.u_max - 1e-6 | ...
+                sim.u <= sim.u_min + 1e-6);
+            
             %% Determine constraint satisfaction
 
             constraints_satisfied = ...
@@ -193,7 +187,71 @@ end
 
 %% Display numerical results
 
-disp(results);
+%% Group results by model and controller
+
+[G,Model,Controller] = findgroups(results.Model, ...
+    results.Controller);
+
+%% Performance summary
+
+performance_summary = table(Model,Controller);
+
+performance_summary.Mean_tracking_RMSE = ...
+    splitapply(@mean,results.RMSE_tracking_deg,G);
+
+performance_summary.Max_tracking_RMSE = ...
+    splitapply(@max,results.RMSE_tracking_deg,G);
+
+performance_summary.Mean_estimation_RMSE = ...
+    splitapply(@mean,results.RMSE_estimation_deg,G);
+
+performance_summary.Max_estimation_RMSE = ...
+    splitapply(@max,results.RMSE_estimation_deg,G);
+
+performance_summary.Mean_RMS_control = ...
+    splitapply(@mean,results.RMS_control,G);
+
+performance_summary.Max_angle_deg = ...
+    splitapply(@max,results.Max_angle_deg,G);
+
+performance_summary.Max_control = ...
+    splitapply(@max,results.Max_control,G);
+
+%% Constraint summary
+
+constraint_summary = table(Model,Controller);
+
+constraint_summary.Number_of_runs = ...
+    splitapply(@numel,results.Seed,G);
+
+constraint_summary.Saturation_samples = ...
+    splitapply(@sum,results.Saturation_samples,G);
+
+constraint_summary.Angle_violations = ...
+    splitapply(@sum,results.Angle_violations,G);
+
+constraint_summary.Input_violations = ...
+    splitapply(@sum,results.Input_violations,G);
+
+constraint_summary.Numerical_failures = ...
+    splitapply(@sum,results.Numerical_failure,G);
+
+constraint_summary.Solver_failures = ...
+    splitapply(@sum,results.Solver_failures,G);
+
+successful_runs = results.Constraints_satisfied & ...
+    results.Solver_failures == 0;
+
+constraint_summary.Success_rate_percent = ...
+    100*splitapply(@mean,successful_runs,G);
+
+%% Display summarized results
+
+disp('========== PERFORMANCE SUMMARY ==========');
+disp(performance_summary);
+
+disp('========== CONSTRAINT SUMMARY ==========');
+disp(constraint_summary);
 
 
 %% Plot comparisons
@@ -334,7 +392,7 @@ else
 
 end
 
-writetable(results,[filename '.csv']);
+%writetable(results,[filename '.csv']);
 
 save([filename '.mat'], ...
     'results','simulations', ...

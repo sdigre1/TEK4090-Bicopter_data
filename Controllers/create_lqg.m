@@ -7,9 +7,9 @@ nx = size(A,1);
 
 %% LQR weighting matrices
 
-Q_lqr = 5*(C'*C) + 1e-6*eye(nx);
+Q_lqr = (C'*C);
 
-R_lqr = 0.1;
+R_lqr = 1e-4;
 
 
 %% Calculate optimal LQR gain

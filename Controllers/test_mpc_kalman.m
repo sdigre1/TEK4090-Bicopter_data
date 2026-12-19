@@ -5,10 +5,10 @@ close all;
 rng(1);
 
 %% Add Kalman filter directory
-addpath('../4_Kalman_Filter');
+addpath('../Kalman_Filter');
 
 %% Load identified model
-model = load('../models/identified/ARX1.mat');
+model = load('../Identified_Models/ARX1.mat');
 
 A = model.A;
 B = model.B;
@@ -41,8 +41,8 @@ x_hat = zeros(nx,1);
 P = eye(nx);
 
 %% Kalman filter noise covariance matrices
-Q = 1e-5 * eye(nx);
-R = 1e-4;
+Q = 1e-4 * eye(nx);
+R = 3e-4;
 
 %% Process noise generation
 LQ = chol(Q,'lower');

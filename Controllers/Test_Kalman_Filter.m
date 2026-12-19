@@ -5,7 +5,7 @@ close all;
 rng(1);
 
 %% Load identified model
-model = load('../models/identified/ARX3.mat'); % Change this to which model you want to test (ARX1 or ARX2 or ARX3)
+model = load('../Identified_Models/ARX3.mat'); % Change this to which model you want to test (ARX1 or ARX2 or ARX3)
 
 A = model.A;
 B = model.B;
@@ -26,8 +26,8 @@ x_hat = zeros(nx,1);
 P = eye(nx);
 
 %% Noise covariance matrices
-Q = 1e-5 * eye(nx);
-R = 1e-4;
+Q = 1e-4 * eye(nx);
+R = 3e-4;
 
 %% Initialization
 x_true = zeros(nx,N);

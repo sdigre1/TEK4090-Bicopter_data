@@ -8,7 +8,7 @@ rng(Seed);
 
 %% Load identified model
 
-model = load(['../models/identified/' model_name '.mat']);
+model = load(['../Identified_Models/' model_name '.mat']);
 
 A = model.A;
 B = model.B;
@@ -21,7 +21,7 @@ nx = size(A,1);
 
 %% Load common reference plant
 
-plant = load('../models/identified/ARX1.mat');
+plant = load('../Identified_Models/ARX1.mat');
 
 A_plant = plant.A;
 B_plant = plant.B;
@@ -51,9 +51,9 @@ P = eye(nx);
 
 %% Kalman filter covariance matrices
 
-Q = 1e-5*eye(nx);
+Q = 1e-4*eye(nx);
 
-R = 1e-4;
+R = 3e-4;
 
 
 %% Reference plant and sensor noise
@@ -81,12 +81,6 @@ switch controller_type
     case 'MPC'
 
         mpcobj = create_mpc(A,B,C,D,Ts);
-
-        mpcobj.Weights.OutputVariables = 5;
-
-        mpcobj.Weights.ManipulatedVariables = 0;
-
-        mpcobj.Weights.ManipulatedVariablesRate = 0.1;
 
         mpcobj.MV.Min = u_min;
         mpcobj.MV.Max = u_max;
@@ -129,10 +123,19 @@ r = amplitude*sin(2*pi*frequency*t);
 
 %% Generate noise sequences
 
-w = LQ*randn(nx_plant,N);
+noise_enabled = true;
 
-v = sqrt(R_sensor)*randn(1,N);
+if noise_enabled
 
+    w = LQ*randn(nx_plant,N);
+    v = sqrt(R_sensor)*randn(1,N);
+
+else
+
+    w = zeros(nx_plant,N);
+    v = zeros(1,N);
+
+end
 
 %% Preallocate arrays
 

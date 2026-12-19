@@ -3,7 +3,7 @@ clc;
 close all;
 
 %% Load identified model
-model = load('../models/identified/ARX1.mat'); % Change this to which model you want to test (ARX1 or ARX2 or ARX3)
+model = load('../Identified_Models/ARX1.mat'); % Change this to which model you want to test (ARX1 or ARX2 or ARX3)
 
 A = model.A;
 B = model.B;
