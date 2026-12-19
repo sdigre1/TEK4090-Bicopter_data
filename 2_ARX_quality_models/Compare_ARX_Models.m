@@ -1,6 +1,6 @@
 %% Compare_ARX_Models: how ARX1, ARX2 and ARX3 differ
 % Paper figures that show the three identified models side by side:
-%   Fig. 1  Step responses to a +7 PWM step (the RBS level of the runs)
+%   Fig. 1  Step responses to a +15 PWM step (the RBS level of the runs)
 %   Fig. 2  Bode diagram, input u -> logged angle theta
 %   Fig. 3  Pole-zero maps: one panel per model and a zoom near z = 1
 %   Fig. 4  Simulation on the validation run:
@@ -42,7 +42,7 @@ save_figs  = true;
 show_native_compare = true;   % also draw MATLAB's own compare() plot (saved as PNG only)
 
 % What to plot
-u_step  = 7;            % step size [PWM counts], same as the RBS level +-7
+u_step  = 15;           % step size [PWM counts], same as the RBS level +-15 of the 19 Dec runs
 t_step  = 3;            % step response length [s]
 f_range = [0.01 50];    % Bode frequency range [Hz], 50 Hz = Nyquist
 f_band  = 50/30;        % RBS band edge [Hz] (band [0 1/30] of Nyquist = 0 to 1.67 Hz)
@@ -359,7 +359,13 @@ if show_native_compare
     fig5 = figure('Name', 'compare(z_val, G1, G2, G3, Inf)', 'Color', 'w');
     light_theme(fig5);
     compare(z_val, G.ARX1, G.ARX2, G.ARX3, Inf);
-    if save_figs, exportgraphics(fig5, fullfile(out_dir, 'ARX_compare_native.png'), 'Resolution', png_dpi); end
+    if save_figs && isgraphics(fig5, 'figure')
+        try
+            exportgraphics(fig5, fullfile(out_dir, 'ARX_compare_native.png'), 'Resolution', png_dpi);
+        catch err
+            warning('ARX_compare_native.png not saved: %s', err.message);
+        end
+    end
 end
 
 %% Numbers behind the figures
@@ -569,15 +575,17 @@ function fig = new_fig(name, w, h)
     light_theme(fig);
 end
 
-function paper_size(fig)
+function sz = paper_size(fig)
     % exportgraphics saves a figure at its on-screen size. A docked or
     % maximised window gives a far too large figure with tiny text, so put
-    % the paper size from new_fig back before saving.
-    if isstruct(fig.UserData) && isfield(fig.UserData, 'paper_size')
-        fig.WindowStyle = 'normal';
-        fig.Units = 'inches';
-        fig.Position(3:4) = fig.UserData.paper_size;
-    end
+    % the paper size from new_fig back before saving. Only touch what is
+    % wrong: an undocked window of the right size is left alone.
+    sz = [];
+    if ~(isstruct(fig.UserData) && isfield(fig.UserData, 'paper_size')), return; end
+    sz = fig.UserData.paper_size;
+    if ~strcmp(fig.WindowStyle, 'normal'), fig.WindowStyle = 'normal'; end
+    if ~strcmp(fig.Units, 'inches'), fig.Units = 'inches'; end
+    if any(abs(fig.Position(3:4) - sz) > 0.01), fig.Position(3:4) = sz; end
 end
 
 function light_theme(fig)
@@ -606,12 +614,54 @@ function style_fig(fig, font, fs)
 end
 
 function save_fig(fig, out_dir, name, do_save, dpi)
+    % PDF + PNG of one figure. A figure that cannot be saved gives a warning
+    % instead of an error, so the other figures and the CSV files are still
+    % written. Tries exportgraphics on the figure, then on its tiled layout,
+    % then print() at the paper size.
     if ~do_save, return; end
     if ~isfolder(out_dir), mkdir(out_dir); end
-    paper_size(fig);
+    if ~isgraphics(fig, 'figure')
+        warning('%s: the figure window was closed before it was saved. Leave the windows open until the script ends.', name);
+        return
+    end
+    sz = paper_size(fig);
     drawnow;
-    exportgraphics(fig, fullfile(out_dir, [name '.pdf']), 'ContentType', 'vector', 'BackgroundColor', 'white');
-    exportgraphics(fig, fullfile(out_dir, [name '.png']), 'Resolution', dpi, 'BackgroundColor', 'white');
+    f_pdf = fullfile(out_dir, [name '.pdf']);
+    f_png = fullfile(out_dir, [name '.png']);
+    targets = {fig};
+    tl = findobj(fig, '-depth', 1, 'Type', 'tiledlayout');
+    if isscalar(tl), targets{end+1} = tl; end
+    msg = '';
+    for k = 1:numel(targets)
+        try
+            exportgraphics(targets{k}, f_pdf, 'ContentType', 'vector', 'BackgroundColor', 'white');
+            exportgraphics(targets{k}, f_png, 'Resolution', dpi, 'BackgroundColor', 'white');
+            if k > 1, fprintf('%s: saved from its tiled layout (exportgraphics on the figure failed: %s)\n', name, msg); end
+            return
+        catch err
+            if isempty(msg), msg = err.message; end
+        end
+        if ~isgraphics(fig, 'figure'), break; end
+    end
+    if ~isgraphics(fig, 'figure')
+        warning('%s not saved: the figure was deleted during export (%s).', name, msg);
+        return
+    end
+    % Last resort: print() with the paper set to the figure size
+    try
+        if isempty(sz), fig.Units = 'inches'; sz = fig.Position(3:4); end
+        set(fig, 'PaperUnits', 'inches', 'PaperSize', sz, 'PaperPositionMode', 'manual', ...
+            'PaperPosition', [0 0 sz], 'InvertHardcopy', 'off');
+        try
+            print(fig, f_pdf, '-dpdf', '-vector');      % R2021b and newer
+        catch
+            print(fig, f_pdf, '-dpdf', '-painters');    % older releases
+        end
+        print(fig, f_png, '-dpng', sprintf('-r%d', dpi));
+        fprintf('%s: saved with print() (exportgraphics failed: %s)\n', name, msg);
+    catch err
+        warning('%s not saved. exportgraphics: %s | print: %s', name, msg, err.message);
+    end
 end
 
 function d = first_dir_with(dirs, fname)
