@@ -2,10 +2,14 @@ function root = setup_paths()
 %SETUP_PATHS Put the step folders of this repo on the MATLAB path.
 %   root = SETUP_PATHS() adds the step folders that hold shared functions
 %   (Kalman filter, LQG, MPC, closed-loop simulation, holdover time) and
-%   returns the repo root. Call it at the top of a script that is run
-%   from its own step folder:
+%   returns the repo root. Scripts call it at the top as
 %
-%       addpath('..'); root = setup_paths();
+%       addpath(repo_root()); root = setup_paths();
+%
+%   where repo_root is a local function at the end of the script, so
+%   they run with any current folder. Typing setup_paths once in the
+%   Command Window (repo root as current folder) also puts the script
+%   folders 0-9 on the path, so the Run button never asks to change folder.
 %
 %   Shared models are read from fullfile(root,'Identified_Models').
 %
@@ -16,7 +20,11 @@ function root = setup_paths()
 
 root = fileparts(mfilename('fullpath'));
 
-steps = {'4_Kalman_Filter_LQG', ...          % Kalman_Filter_Predictor, create_lqg
+steps = {'0_Collect_IO_data', ...
+         '1_ARX_identification', ...
+         '2_ARX_quality_models', ...
+         '3_Parameter_estimation', ...
+         '4_Kalman_Filter_LQG', ...          % Kalman_Filter_Predictor, create_lqg
          '5_MPC_Controller', ...             % create_mpc
          '6_CL_validation_no_jamming', ...   % simulate_closed_loop
          '7_Jamming', ...

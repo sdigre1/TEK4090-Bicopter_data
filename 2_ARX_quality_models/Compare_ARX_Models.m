@@ -26,16 +26,8 @@
 % (tiledlayout legends, exportgraphics).
 
 %% Settings
-here = fileparts(mfilename('fullpath'));
-if isempty(here)                          % e.g. run section by section
-    try
-        here = fileparts(matlab.desktop.editor.getActiveFilename);
-    catch
-        here = '';
-    end
-end
-if isempty(here), here = pwd; end
-repo = fileparts(here);
+repo = repo_root();                       % any current folder works (see repo_root at the end)
+here = fullfile(repo, '2_ARX_quality_models');
 
 % Where to look (first folder that has the file wins)
 model_dirs = {fullfile(repo,'Identified_Models'), here};
@@ -557,4 +549,30 @@ end
 
 function f = nrmse_fit(y_hat, y_ref)
     f = 100 * (1 - norm(y_ref - y_hat) / norm(y_ref - mean(y_ref)));
+end
+
+function root = repo_root()
+% Repo root: the folder that holds setup_paths.m and Identified_Models/.
+% Looked for from this file's folder, then the file open in the editor,
+% then the current folder, so the script runs with any current folder
+% (Run button, Run Section or typed in the Command Window).
+    starts = {fileparts(mfilename('fullpath'))};
+    try
+        starts{end+1} = fileparts(matlab.desktop.editor.getActiveFilename);
+    catch
+    end
+    starts{end+1} = pwd;
+    for i = 1:numel(starts)
+        d = starts{i};
+        for up = 0:2
+            if ~isempty(d) && isfile(fullfile(d, 'setup_paths.m')) ...
+                    && isfolder(fullfile(d, 'Identified_Models'))
+                root = d;
+                return
+            end
+            d = fileparts(d);
+        end
+    end
+    error(['Cannot find the repo (the folder with setup_paths.m). Open the ' ...
+        'script from the repo, or make the repo root the current folder.']);
 end

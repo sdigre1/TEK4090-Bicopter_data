@@ -7,10 +7,7 @@
 
 clear; close all;
 
-dataDir = fileparts(mfilename('fullpath'));   % folder holding the openloop_*.csv files (this script's folder)
-if isempty(dataDir)
-    dataDir = pwd;
-end
+dataDir = fullfile(repo_root(), '0_Collect_IO_data');   % folder holding the openloop_*.csv files (any current folder works)
 files = dir(fullfile(dataDir, 'openloop_*.csv'));
 for i = 1:numel(files)
     fprintf('%d %s\n', i, files(i).name);
@@ -90,4 +87,30 @@ function fig = plot_io(path, opts)
         exportgraphics(fig, out, 'Resolution', 150, 'BackgroundColor', BG);
         fprintf('saved %s\n', name + ".png");
     end
+end
+
+function root = repo_root()
+% Repo root: the folder that holds setup_paths.m and Identified_Models/.
+% Looked for from this file's folder, then the file open in the editor,
+% then the current folder, so the script runs with any current folder
+% (Run button, Run Section or typed in the Command Window).
+    starts = {fileparts(mfilename('fullpath'))};
+    try
+        starts{end+1} = fileparts(matlab.desktop.editor.getActiveFilename);
+    catch
+    end
+    starts{end+1} = pwd;
+    for i = 1:numel(starts)
+        d = starts{i};
+        for up = 0:2
+            if ~isempty(d) && isfile(fullfile(d, 'setup_paths.m')) ...
+                    && isfolder(fullfile(d, 'Identified_Models'))
+                root = d;
+                return
+            end
+            d = fileparts(d);
+        end
+    end
+    error(['Cannot find the repo (the folder with setup_paths.m). Open the ' ...
+        'script from the repo, or make the repo root the current folder.']);
 end

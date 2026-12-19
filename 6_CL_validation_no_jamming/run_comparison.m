@@ -7,7 +7,7 @@ close all;
 
 %% Paths: step folders (Kalman filter, MPC, LQG, holdover time)
 
-addpath('..');
+addpath(repo_root());   % any current folder works (see repo_root at the end)
 
 root = setup_paths();
 
@@ -415,3 +415,31 @@ save([filename '.mat'], ...
     'results','simulations', ...
     'models','controllers','seeds', ...
     'run_jamming','jam_start');
+
+
+%% Local functions
+function root = repo_root()
+% Repo root: the folder that holds setup_paths.m and Identified_Models/.
+% Looked for from this file's folder, then the file open in the editor,
+% then the current folder, so the script runs with any current folder
+% (Run button, Run Section or typed in the Command Window).
+    starts = {fileparts(mfilename('fullpath'))};
+    try
+        starts{end+1} = fileparts(matlab.desktop.editor.getActiveFilename);
+    catch
+    end
+    starts{end+1} = pwd;
+    for i = 1:numel(starts)
+        d = starts{i};
+        for up = 0:2
+            if ~isempty(d) && isfile(fullfile(d, 'setup_paths.m')) ...
+                    && isfolder(fullfile(d, 'Identified_Models'))
+                root = d;
+                return
+            end
+            d = fileparts(d);
+        end
+    end
+    error(['Cannot find the repo (the folder with setup_paths.m). Open the ' ...
+        'script from the repo, or make the repo root the current folder.']);
+end

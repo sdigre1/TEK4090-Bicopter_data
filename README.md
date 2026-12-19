@@ -35,9 +35,11 @@ Shared, at the root:
 
 ## Running the MATLAB code
 
-- Make the script's own folder MATLAB's current folder before running it.
-- Scripts that use functions from another step start with
-  `addpath('..'); root = setup_paths();`. Do not use `addpath(genpath(...))`
+- Any current folder works. Simplest: make the repo root MATLAB's current
+  folder, type `setup_paths` once, then open any script and press Run.
+  Each script finds the repo itself (local function `repo_root` at the end
+  of the script) and starts with `addpath(repo_root()); root = setup_paths();`.
+- Do not use `addpath(genpath(...))`
   on the repo: the tuning scripts keep snapshot copies of `create_mpc.m` and
   `Kalman_Filter_Predictor.m` in their run folders, and those would shadow the
   real functions.

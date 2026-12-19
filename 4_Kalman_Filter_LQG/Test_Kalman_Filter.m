@@ -4,8 +4,12 @@ close all;
 
 rng(1);
 
+%% Paths: works with any current folder (the repo is found from this file)
+root = repo_root();
+addpath(root); setup_paths();
+
 %% Load identified model
-model = load('../Identified_Models/ARX3.mat'); % Change this to which model you want to test (ARX1 or ARX2 or ARX3)
+model = load(fullfile(root,'Identified_Models','ARX3.mat')); % Change this to which model you want to test (ARX1 or ARX2 or ARX3)
 
 A = model.A;
 B = model.B;
@@ -112,3 +116,31 @@ grid on;
 xlabel('Time [s]');
 ylabel('Standard deviation [rad]');
 title('Estimation uncertainty');
+
+
+%% Local functions
+function root = repo_root()
+% Repo root: the folder that holds setup_paths.m and Identified_Models/.
+% Looked for from this file's folder, then the file open in the editor,
+% then the current folder, so the script runs with any current folder
+% (Run button, Run Section or typed in the Command Window).
+    starts = {fileparts(mfilename('fullpath'))};
+    try
+        starts{end+1} = fileparts(matlab.desktop.editor.getActiveFilename);
+    catch
+    end
+    starts{end+1} = pwd;
+    for i = 1:numel(starts)
+        d = starts{i};
+        for up = 0:2
+            if ~isempty(d) && isfile(fullfile(d, 'setup_paths.m')) ...
+                    && isfolder(fullfile(d, 'Identified_Models'))
+                root = d;
+                return
+            end
+            d = fileparts(d);
+        end
+    end
+    error(['Cannot find the repo (the folder with setup_paths.m). Open the ' ...
+        'script from the repo, or make the repo root the current folder.']);
+end
