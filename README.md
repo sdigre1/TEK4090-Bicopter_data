@@ -18,10 +18,10 @@ One folder per step of the project plan. Status as of 19 Dec 2026.
 | 1 System identification (ARX) | [`1_ARX_identification/`](1_ARX_identification/) | `Run_Bicopter_ARX_Models.mlx`: rig runs, ARX1, ARX2/ARX3, export to state space. Writes the models here (see below) | Done |
 | 2 Models of different quality, ARX to state space | [`2_ARX_quality_models/`](2_ARX_quality_models/) | `Compare_ARX_Models.m` and its figures. The models are in `1_ARX_identification/`; the state-space export is `export_arx` in the step 1 script | Done |
 | 3 Parameter estimation | [`3_Parameter_estimation/`](3_Parameter_estimation/) | `Estimate_noise_and_uncertainty.m`: noise levels from the rig data, Kalman filter Q and R, parameter uncertainty of ARX1-ARX3 | In progress |
-| 4 Kalman filter, LQG | [`4_Kalman_Filter_LQG/`](4_Kalman_Filter_LQG/) | `Kalman_Filter_Predictor.m`, `create_lqg.m`, test and tuning scripts, tuning results. Noise from step 3 (`noise_settings.m`) | In progress (rerun with the rig noise) |
+| 4 Kalman filter, LQG | [`4_Kalman_Filter_LQG/`](4_Kalman_Filter_LQG/) | `Kalman_Filter_Predictor.m`, `create_lqg.m`, `Test_Kalman_Filter.m` (the filters without jamming), tuning scripts and results. Noise from step 3 (`noise_settings.m`) | In progress (rerun with the rig noise) |
 | 5 MPC | [`5_MPC_Controller/`](5_MPC_Controller/) | `create_mpc.m`, test and tuning scripts, tuning results | Done (simulation) |
 | 6 Closed loop without attacks | [`6_CL_validation_no_jamming/`](6_CL_validation_no_jamming/) | `simulate_closed_loop.m`, `validate_closed_loop.m`, `run_comparison.m`, nominal results | Done (simulation) |
-| 7 Jamming | [`7_Jamming/`](7_Jamming/) | README: jamming currently lives in `simulate_closed_loop.m` | Partial |
+| 7 Jamming | [`7_Jamming/`](7_Jamming/) | `jamming_mask.m` (used by every script that jams), `Test_Kalman_Filter_Jam.m` (open-loop filter test in a jam). Closed-loop jamming runs in `simulate_closed_loop.m` | Partial |
 | 8 Holdover and baseline estimator | [`8_Holdover_and_baseline/`](8_Holdover_and_baseline/) | README: the baseline estimator is missing | Partial |
 | 9 Holdover time, model uncertainty | [`9_Holdover_time_uncertainty/`](9_Holdover_time_uncertainty/) | `calculate_holdover_time.m`, jamming results | Partial |
 

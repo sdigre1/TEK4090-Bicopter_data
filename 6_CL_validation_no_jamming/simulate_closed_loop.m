@@ -166,7 +166,7 @@ solver_iterations = nan(1,N);
 
 %% Define measurement jamming
 
-measurement_available(t >= jam_start) = false;
+measurement_available(~jamming_mask(t, jam_start, Inf)) = false;   % 7_Jamming/jamming_mask.m
 
 
 %% Closed-loop simulation
