@@ -216,7 +216,8 @@ function archive_models(model_dir, data_dir)
     end
     old_run = regexprep(char(P.info.file_id), '^.*[\\/]|\.mat$', '');   % ID run file name, no folder or .mat
     amp = NaN;
-    f_old = [fullfile(data_dir, [old_run '.mat']), fullfile(data_dir, 'archive', [old_run '.mat'])];
+    f_old = [string(fullfile(data_dir, [old_run '.mat'])), ...
+             string(fullfile(data_dir, 'archive', [old_run '.mat']))];   % the run may have been moved to archive/
     f_old = f_old(isfile(f_old));
     if ~isempty(f_old)
         R = load(f_old(1), 'u');

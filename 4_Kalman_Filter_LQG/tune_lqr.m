@@ -29,10 +29,11 @@ p=M{1}; Ts=p.Ts; np=size(p.A,1);
 assert(all(cellfun(@(s) abs(s.Ts-Ts)<1e-9,M)),'Sample times must match.');
 t=(0:floor(Tsim/Ts+1e-9))'*Ts; N=numel(t);
 ref=amplitude*sin(2*pi*frequency*t);
-out=fullfile(here,'results','LQR_tuning',['run_' char(datetime('now','Format','yyyyMMdd_HHmmss_SSS'))]);
-mkdir(out); mkdir(fullfile(out,'Model_Snapshot'));
+% Short folder names on purpose: Windows (and git) fail on paths longer than 260 characters.
+out=fullfile(here,'results','LQR',['run_' char(datetime('now','Format','yyMMdd_HHmmss'))]);   % run_* is in .gitignore
+mkdir(out); mkdir(fullfile(out,'models'));
 for m=1:3
-    f=char(names(m)+".mat"); copyfile(fullfile(modelDir,f),fullfile(out,'Model_Snapshot',f));
+    f=char(names(m)+".mat"); copyfile(fullfile(modelDir,f),fullfile(out,'models',f));
 end
 copyfile([mfilename('fullpath') '.m'],out); copyfile(fullfile(here,'Kalman_Filter_Predictor.m'),out);
 sigma_d=NS.sigma_d; R_v=NS.R_v;

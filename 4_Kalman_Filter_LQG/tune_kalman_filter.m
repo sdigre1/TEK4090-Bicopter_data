@@ -74,14 +74,16 @@ trainData = makeData(plant,t,u,NS,trainSeeds,angleLimit);
 valData = makeData(plant,t,u,NS,validationSeeds,angleLimit);
 
 %% 4. New results folder; preserve exact models used
-outDir = fullfile(here,'results','Kalman_tuning', ...
-    ['run_' char(datetime('now','Format','yyyyMMdd_HHmmss_SSS'))]);
+% Short folder names on purpose: the repo sits deep in OneDrive, and Windows
+% (and git) fail on paths longer than 260 characters. run_* is in .gitignore.
+outDir = fullfile(here,'results','KF', ...
+    ['run_' char(datetime('now','Format','yyMMdd_HHmmss'))]);
 assert(~isfolder(outDir),'Results folder already exists. Run again.');
 mkdir(outDir);
-mkdir(fullfile(outDir,'Model_Snapshot'));
+mkdir(fullfile(outDir,'models'));
 for m = 1:M
     name = char(modelNames(m) + ".mat");
-    copyfile(fullfile(modelDir,name),fullfile(outDir,'Model_Snapshot',name));
+    copyfile(fullfile(modelDir,name),fullfile(outDir,'models',name));
 end
 copyfile([mfilename('fullpath') '.m'],fullfile(outDir,'tune_kalman_filter.m'));
 copyfile(fullfile(here,'Kalman_Filter_Predictor.m'),outDir);
@@ -226,7 +228,7 @@ fprintf(fid,'```matlab\nNS = noise_settings();\nQ = %.8g * NS.Q_kf(B);\nR = %.8g
 fprintf(fid,['Use these filter values for both controller types and all models, subject to validation. ' ...
     'Keep the plant noise (noise_settings.m) fixed and separate from the filter scales. The individual optima in best_per_model.csv are diagnostic only.\n\n']);
 fprintf(fid,'## Files\n\n- all_trials.csv: every tuning trial (one row per model, pair and seed).\n');
-fprintf(fid,'- sweep_summary.csv: per-model candidate statistics.\n- common_pair_summary.csv: common candidate ranking.\n- selected_settings.csv: selected pair.\n- best_per_model.csv: individual optima.\n- validation_trials.csv and validation_summary.csv: independent validation metrics.\n- validation_timeseries.csv: all validation samples.\n- model_metadata.csv and Model_Snapshot: model checks and exact input files.\n');
+fprintf(fid,'- sweep_summary.csv: per-model candidate statistics.\n- common_pair_summary.csv: common candidate ranking.\n- selected_settings.csv: selected pair.\n- best_per_model.csv: individual optima.\n- validation_trials.csv and validation_summary.csv: independent validation metrics.\n- validation_timeseries.csv: all validation samples.\n- model_metadata.csv and models/: model checks and exact input files.\n');
 if exportAllTraces
     fprintf(fid,'- sweep_timeseries.csv: every sample of every tuning trial (can be large).\n');
 else
