@@ -86,6 +86,11 @@ switch controller_type
 
     case 'MPC'
 
+        % Keep the MPC toolbox quiet for this run (its "assuming default" notes
+        % come from building the controller, before the tuned weights apply)
+        oldVerbosity = mpcverbosity('off');
+        restoreVerbosity = onCleanup(@() mpcverbosity(oldVerbosity)); %#ok<NASGU>
+
         mpcobj = create_mpc(A,B,C,D,Ts);
 
         mpcobj.MV.Min = u_min;
@@ -124,7 +129,7 @@ amplitude = deg2rad(2);
 
 frequency = 0.2;
 
-r = amplitude*sin(2*pi*frequency*t);
+r = reference_path(t, Seed);   % seeded random steps within +-6 deg (reference_path.m); same path for every model and controller
 
 
 %% Generate noise sequences

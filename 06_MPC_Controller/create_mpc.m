@@ -13,7 +13,10 @@ sys = ss(A, B, C, D, Ts);
 Np = 50;
 Nc = 10;
 
-% Create MPC controller
+% Create MPC controller. mpc() prints "Weights ... is empty, assuming default"
+% before the weights below are set; those defaults are never used.
+oldVerbosity = mpcverbosity('off');
+restoreVerbosity = onCleanup(@() mpcverbosity(oldVerbosity)); %#ok<NASGU>
 mpcobj = mpc(sys, Ts, Np, Nc);
 
 % Cost function weights

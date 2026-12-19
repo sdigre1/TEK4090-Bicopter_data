@@ -13,7 +13,7 @@ Rvalues = [1e-6 3e-6 1e-5 3e-5 1e-4 3e-4 1e-3];   % R_LQR candidates, Q_LQR = C'
 % Q = sigma_d^2*B*B' with its own B, R = R_v. Only the model differs.
 addpath(fullfile(root,'03_Parameter_estimation'));
 NS = noise_settings();
-Tsim=20; amplitude=deg2rad(2); frequency=0.2;
+Tsim=20; amplitude=deg2rad(6); frequency=NaN;   % reference: seeded random steps within +-6 deg, new path per seed (07_CL_validation_no_jamming/reference_path.m); frequency unused
 uMax=15; thetaMax=0.3; % input limit = the identified range (+-15 PWM, 19 Dec runs); angle limit [rad]
 trainSeeds = [1:10, 101:110];
 valSeeds = 201:230;
@@ -28,7 +28,7 @@ end
 p=M{1}; Ts=p.Ts; np=size(p.A,1);
 assert(all(cellfun(@(s) abs(s.Ts-Ts)<1e-9,M)),'Sample times must match.');
 t=(0:floor(Tsim/Ts+1e-9))'*Ts; N=numel(t);
-ref=amplitude*sin(2*pi*frequency*t);
+ref=reference_path(t,trainSeeds(1));   % per-seed path, set again for every seed in runSweep
 % Short folder names on purpose: Windows (and git) fail on paths longer than 260 characters.
 out=fullfile(here,'results','LQR',['run_' char(datetime('now','Format','yyMMdd_HHmmss'))]);   % run_* is in .gitignore
 mkdir(out); mkdir(fullfile(out,'models'));
@@ -53,7 +53,7 @@ feasible = summary.Failures == 0 & ...
     summary.AngleViolations == 0 & ...
     summary.SaturationSamples == 0;
 report=fopen(fullfile(out,'LQR_Tuning_Report.md'),'w'); assert(report>=0); cleanup=onCleanup(@() fclose(report));
-fprintf(report,'# LQR tuning report\n\nNominal LQG simulations using ARX1 as common simulated plant. Q_LQR = C''C; R_LQR swept over %d positive values. Rig noise (step 3): input disturbance sigma_d = %.3g PWM, sensor R_v = %.3g rad^2; each model''s Kalman filter uses Q = sigma_d^2*B*B'' (own B) and R = R_v. Reference %.3g deg at %.3g Hz; duration %.3g s; input limit +/-%.3g; angle limit +/-%.3g rad. No jamming.\n\n',numel(Rvalues),NS.sigma_d,NS.R_v,rad2deg(amplitude),frequency,Tsim,uMax,thetaMax);
+fprintf(report,'# LQR tuning report\n\nNominal LQG simulations using ARX1 as common simulated plant. Q_LQR = C''C; R_LQR swept over %d positive values. Rig noise (step 3): input disturbance sigma_d = %.3g PWM, sensor R_v = %.3g rad^2; each model''s Kalman filter uses Q = sigma_d^2*B*B'' (own B) and R = R_v. Reference: seeded random steps within +/-%.3g deg (reference_path.m); duration %.3g s; input limit +/-%.3g; angle limit +/-%.3g rad. No jamming.\n\n',numel(Rvalues),NS.sigma_d,NS.R_v,rad2deg(amplitude),Tsim,uMax,thetaMax);
 fprintf(report,'All candidates use identical noise sequences for each seed, not identical trajectories because control differs. LQR uses a constant-reference prefilter and saturated input; the applied input feeds the estimator. Failed designs and nonfinite trajectories are rejected. Selection requires zero angle violations, zero failed simulations and zero saturation samples on all tuning trials, then minimizes mean tracking RMSE; ties favor lower RMS input.\n\n');
 if ~any(feasible)
     fprintf(report,'No common feasible weight was found. Inspect all_trials.csv and common_weight_summary.csv; do not deploy a weight from this sweep.\n');
@@ -89,7 +89,7 @@ disp(best); disp(vs); fprintf('Results: %s\n',out);
                 s=M{m}; nx=size(s.A,1); designError="";
                 try, [K,F,rho]=design(s,weights(j)); catch ME, designError=string(ME.message); K=[]; F=NaN; rho=NaN; end
                 for seed=seeds
-                    rng(seed,'twister'); d=NS.sigma_d*randn(N,1); v=sqrt(NS.R_v)*randn(N,1);
+                    ref=reference_path(t,seed); rng(seed,'twister'); d=NS.sigma_d*randn(N,1); v=sqrt(NS.R_v)*randn(N,1);
                     y=nan(N,1); ym=y; yh=y; u=y; cmd=y; status=designError;
                     if strlength(status)==0
                         x=zeros(np,1); xh=zeros(nx,1); P=eye(nx); Q=NS.Q_kf(s.B);

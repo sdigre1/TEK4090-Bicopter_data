@@ -25,7 +25,7 @@ Np = 50; Nc = 10;
 % sensor noise v ~ N(0,R_v). Each model's Kalman filter uses the measured noise,
 % Q = sigma_d^2*B*B' with its own B and R = R_v (decided 19 Dec).
 NS = noise_settings(); sigma_d = NS.sigma_d; R_v = NS.R_v;
-Tsim = 20; amplitude = deg2rad(2); frequency = 0.2;
+Tsim = 20; amplitude = deg2rad(6); frequency = NaN;   % reference: seeded random steps within +-6 deg, new path per seed (07_CL_validation_no_jamming/reference_path.m)
 uMax = 15; thetaMax = 0.3;   % input limit = identified range (+-15 PWM, 19 Dec runs), as in tune_lqr
 trainSeeds = 1:10;
 noiseFreeSeeds = 1; % Identical deterministic trajectory for every seed
@@ -53,7 +53,7 @@ p = M{1}; Ts = p.Ts; np = size(p.A,1);
 assert(all(cellfun(@(s) abs(s.Ts-Ts)<1e-9,M)), 'All models must have the same sample time.');
 t = (0:floor(Tsim/Ts+1e-9))'*Ts; N = numel(t);
 assert(N>=2,'Simulation contains too few samples.');
-ref = amplitude*sin(2*pi*frequency*t);
+ref = reference_path(t,trainSeeds(1));   % per-seed path, set again for every seed below
 zeroOutputRMSE = rad2deg(sqrt(mean(ref.^2)));
 
 %% 3. Results and experiment settings
@@ -76,6 +76,7 @@ writetable(table(trainSeeds(:),'VariableNames',{'Seed'}),fullfile(out,'seeds.csv
 baselineRows = cell(numel(trainSeeds),1);
 for j = 1:numel(trainSeeds)
     seed = trainSeeds(j);
+    ref = reference_path(t,seed);
     rng(seed,'twister');
     d = NS.sigma_d*randn(N,1);
     v = sqrt(NS.R_v)*randn(N,1);
@@ -194,6 +195,7 @@ fprintf('Results saved in:\n%s\n',out);
                     designError = string(ME.message);
                 end
                 for seed = seeds
+                    ref = reference_path(t,seed);
                     rng(seed,'twister');
                     d = NS.sigma_d*randn(N,1);   % same draws as tune_lqr for the same seed
                     v = sqrt(NS.R_v)*randn(N,1);

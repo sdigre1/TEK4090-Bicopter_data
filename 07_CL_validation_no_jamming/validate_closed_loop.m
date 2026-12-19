@@ -98,7 +98,7 @@ theta_max = 0.3; % Angular limit [rad]
 amplitude = deg2rad(2);
 frequency = 0.2;
 
-r = amplitude*sin(2*pi*frequency*t);
+r = reference_path(t, Seed);   % seeded random steps within +-6 deg (reference_path.m); same path for every model and controller
 
 
 %% Preallocate arrays

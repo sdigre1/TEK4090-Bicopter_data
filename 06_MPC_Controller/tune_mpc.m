@@ -25,7 +25,7 @@ Np = 50; Nc = 10;
 % sensor noise v ~ N(0,R_v). Each model's Kalman filter uses the measured noise,
 % Q = sigma_d^2*B*B' with its own B and R = R_v (decided 19 Dec).
 NS = noise_settings(); sigma_d = NS.sigma_d; R_v = NS.R_v;
-Tsim = 20; amplitude = deg2rad(2); frequency = 0.2;
+Tsim = 20; amplitude = deg2rad(6); frequency = NaN;   % reference: seeded random steps within +-6 deg, new path per seed (07_CL_validation_no_jamming/reference_path.m)
 uMax = 15; thetaMax = 0.3;   % input limit = identified range (+-15 PWM, 19 Dec runs), as in tune_lqr
 trainSeeds = 1:10;
 valSeeds = 201:230; % Same independent seeds as final LQR validation
@@ -54,7 +54,7 @@ p = M{1}; Ts = p.Ts; np = size(p.A,1);
 assert(all(cellfun(@(s) abs(s.Ts-Ts)<1e-9,M)), 'All models must have the same sample time.');
 t = (0:floor(Tsim/Ts+1e-9))'*Ts; N = numel(t);
 assert(N>=2,'Simulation contains too few samples.');
-ref = amplitude*sin(2*pi*frequency*t);
+ref = reference_path(t,trainSeeds(1));   % per-seed path, set again for every seed in runSweep
 zeroOutputRMSE = rad2deg(sqrt(mean(ref.^2)));
 
 %% 3. Results directory and reproducibility files
@@ -77,7 +77,7 @@ assert(report>=0,'Cannot create report.');
 reportCleanup = onCleanup(@() fclose(report)); %#ok<NASGU>
 fprintf(report,'# MPC tuning report\n\n');
 fprintf(report,'ARX1 is the common simulated plant; ARX1, ARX2 and ARX3 are the internal controller/estimator models. Nominal measurements only (no jamming).\n\n');
-fprintf(report,'Ts = %.9g s; Tsim = %.9g s; reference %.6g deg, %.6g Hz; limits +/-%.6g input and +/-%.6g rad angle. Np = %d, Nc = %d.\n\n',Ts,Tsim,rad2deg(amplitude),frequency,uMax,thetaMax,Np,Nc);
+fprintf(report,'Ts = %.9g s; Tsim = %.9g s; reference: seeded random steps within +/-%.6g deg (reference_path.m); limits +/-%.6g input and +/-%.6g rad angle. Np = %d, Nc = %d.\n\n',Ts,Tsim,rad2deg(amplitude),uMax,thetaMax,Np,Nc);
 fprintf(report,'Rig noise (step 3): input disturbance sigma_d = %.4g PWM, sensor R_v = %.4g rad^2; each model''s Kalman filter uses Q = sigma_d^2*B*B'' (own B) and R = R_v. Output weight = %.6g; input magnitude weight = %.6g. Input rate grid = %s.\n\n',sigma_d,R_v,outputWeight,mvWeight,mat2str(rateWeights));
 fprintf(report,'MPC uses the external Kalman filter and current scalar reference (no future reference preview). Input limits are hard, predicted output limits are soft (ECR = 1), input/output scales are 1, slack penalty is 1e5. True angle violations are measured independently. A positive QP iteration count is required; nonpositive counts are conservatively treated as solver failures.\n\n');
 fprintf(report,'All candidates receive identical exogenous noise for each seed, with trajectories differing because controls differ. A feasible weight has no failed runs, solver failures, true angle/input violations or slack activations above tolerance. Prefer zero input-bound contacts among feasible weights if available; then minimize mean tracking RMSE, using RMS control and RMS input increment as tie breakers. Bound contacts do not themselves violate a hard input constraint.\n\n');
@@ -176,6 +176,7 @@ fprintf('Results saved in:\n%s\n',out);
                     designError = string(ME.message);
                 end
                 for seed = seeds
+                    ref = reference_path(t,seed);
                     rng(seed,'twister');
                     d = NS.sigma_d*randn(N,1);   % same draws as tune_lqr for the same seed
                     v = sqrt(NS.R_v)*randn(N,1);
