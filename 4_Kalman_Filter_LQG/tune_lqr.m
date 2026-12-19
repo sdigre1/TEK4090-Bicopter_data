@@ -4,7 +4,7 @@ clc;
 here=fileparts(mfilename('fullpath')); root=fileparts(here);
 addpath(here,'-begin');
 assert(isfile(fullfile(here,'Kalman_Filter_Predictor.m')), 'Missing Kalman_Filter_Predictor.m');
-modelDir=fullfile(root,'Identified_Models');
+modelDir=fullfile(root,'1_ARX_identification');
 names=["ARX1";"ARX2";"ARX3"];
 Rvalues = 1e-4;
 qKF=1e-4; rKF=3e-4; qPlant=1e-5; rSensor=1e-4;

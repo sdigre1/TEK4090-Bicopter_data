@@ -21,7 +21,7 @@ rng(Seed);
 
 model_name = 'ARX1'; % Change to ARX2 or ARX3 for each experiment
 
-model = load(fullfile(root,'Identified_Models',[model_name '.mat']));
+model = load(fullfile(root,'1_ARX_identification',[model_name '.mat']));
 
 A = model.A;
 B = model.B;
@@ -36,7 +36,7 @@ nx = size(A,1);
 
 % Keep ARX1 as the reference plant for all experiments
 
-plant = load(fullfile(root,'Identified_Models','ARX1.mat'));
+plant = load(fullfile(root,'1_ARX_identification','ARX1.mat'));
 
 A_plant = plant.A;
 B_plant = plant.B;
@@ -342,7 +342,7 @@ end
 
 %% Local functions
 function root = repo_root()
-% Repo root: the folder that holds setup_paths.m and Identified_Models/.
+% Repo root: the folder that holds setup_paths.m and 1_ARX_identification/.
 % Looked for from this file's folder, then the file open in the editor,
 % then the current folder, so the script runs with any current folder
 % (Run button, Run Section or typed in the Command Window).
@@ -356,7 +356,7 @@ function root = repo_root()
         d = starts{i};
         for up = 0:2
             if ~isempty(d) && isfile(fullfile(d, 'setup_paths.m')) ...
-                    && isfolder(fullfile(d, 'Identified_Models'))
+                    && isfolder(fullfile(d, '1_ARX_identification'))
                 root = d;
                 return
             end

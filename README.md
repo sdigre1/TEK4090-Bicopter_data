@@ -15,8 +15,8 @@ One folder per step of the project plan. Status as of 19 Dec 2026.
 | Step | Folder | Contents | Status |
 |---|---|---|---|
 | 0 Collect I/O data | [`0_Collect_IO_data/`](0_Collect_IO_data/) | Raw open-loop rig runs (ID and VAL), plotting script, run log | Done |
-| 1 System identification (ARX) | [`1_ARX_identification/`](1_ARX_identification/) | `Run_Bicopter_ARX_Models.mlx`: rig runs, ARX1, ARX2/ARX3, export to state space | Done |
-| 2 Models of different quality, ARX to state space | [`2_ARX_quality_models/`](2_ARX_quality_models/) | `Compare_ARX_Models.m` and its figures. The models are in `Identified_Models/`; the state-space export is `export_arx` in the step 1 script | Done |
+| 1 System identification (ARX) | [`1_ARX_identification/`](1_ARX_identification/) | `Run_Bicopter_ARX_Models.mlx`: rig runs, ARX1, ARX2/ARX3, export to state space. Writes the models here (see below) | Done |
+| 2 Models of different quality, ARX to state space | [`2_ARX_quality_models/`](2_ARX_quality_models/) | `Compare_ARX_Models.m` and its figures. The models are in `1_ARX_identification/`; the state-space export is `export_arx` in the step 1 script | Done |
 | 3 Parameter estimation | [`3_Parameter_estimation/`](3_Parameter_estimation/) | Nothing yet | Not defined |
 | 4 Kalman filter, LQG | [`4_Kalman_Filter_LQG/`](4_Kalman_Filter_LQG/) | `Kalman_Filter_Predictor.m`, `create_lqg.m`, test and tuning scripts, tuning results | Done (simulation) |
 | 5 MPC | [`5_MPC_Controller/`](5_MPC_Controller/) | `create_mpc.m`, test and tuning scripts, tuning results | Done (simulation) |
@@ -25,13 +25,15 @@ One folder per step of the project plan. Status as of 19 Dec 2026.
 | 8 Holdover and baseline estimator | [`8_Holdover_and_baseline/`](8_Holdover_and_baseline/) | README: the baseline estimator is missing | Partial |
 | 9 Holdover time, model uncertainty | [`9_Holdover_time_uncertainty/`](9_Holdover_time_uncertainty/) | `calculate_holdover_time.m`, jamming results | Partial |
 
-Shared, at the root:
+The identified models live in step 1's folder,
+[`1_ARX_identification/`](1_ARX_identification/): `ARX1.mat`-`ARX3.mat`
+(state space `A, B, C, D, Ts`), `ARX2_ensemble.mat`, `ARX3_ensemble.mat`,
+`ARX_quality_summary.csv`, and earlier exports in `old/`. Written by the step 1
+live script, read by steps 2 and 4-9. ARX1 is also the simulated true plant.
+(They used to be in `Identified_Models/`, which is no longer used.)
 
-- [`Identified_Models/`](Identified_Models/): `ARX1.mat`-`ARX3.mat` (state space
-  `A, B, C, D, Ts`), `ARX2_ensemble.mat`, `ARX3_ensemble.mat`,
-  `ARX_quality_summary.csv`, and earlier exports in `old/`. Written by step 1,
-  read by steps 2 and 4-9. ARX1 is also the simulated true plant.
-- [`setup_paths.m`](setup_paths.m): puts the step folders on the MATLAB path.
+Shared, at the root: [`setup_paths.m`](setup_paths.m) puts the step folders on
+the MATLAB path.
 
 ## Running the MATLAB code
 

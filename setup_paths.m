@@ -11,7 +11,8 @@ function root = setup_paths()
 %   Command Window (repo root as current folder) also puts the script
 %   folders 0-9 on the path, so the Run button never asks to change folder.
 %
-%   Shared models are read from fullfile(root,'Identified_Models').
+%   The models ARX1-3 are read from fullfile(root,'1_ARX_identification'),
+%   where the step 1 live script writes them.
 %
 %   Only the step folders themselves are added, not their subfolders. The
 %   tuning scripts copy create_mpc.m and Kalman_Filter_Predictor.m into

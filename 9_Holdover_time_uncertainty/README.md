@@ -14,5 +14,5 @@ To do:
   T_h = 0 when already outside at jam start; censored at 15 s.
 - `simulate_closed_loop.m` clamps u to +-7 before it checks u, so the input
   check can never fire. Check `u_requested` if the input limit should count.
-- Propagate model uncertainty with `Identified_Models/ARX2_ensemble.mat` and
+- Propagate model uncertainty with `1_ARX_identification/ARX2_ensemble.mat` and
   `ARX3_ensemble.mat` (no script uses them yet) or the step 3 covariance.

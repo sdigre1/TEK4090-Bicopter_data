@@ -10,7 +10,7 @@ rng(Seed);
 
 root = fileparts(fileparts(mfilename('fullpath')));   % repo root
 
-model = load(fullfile(root,'Identified_Models',[model_name '.mat']));
+model = load(fullfile(root,'1_ARX_identification',[model_name '.mat']));
 
 A = model.A;
 B = model.B;
@@ -23,7 +23,7 @@ nx = size(A,1);
 
 %% Load common reference plant
 
-plant = load(fullfile(root,'Identified_Models','ARX1.mat'));
+plant = load(fullfile(root,'1_ARX_identification','ARX1.mat'));
 
 A_plant = plant.A;
 B_plant = plant.B;

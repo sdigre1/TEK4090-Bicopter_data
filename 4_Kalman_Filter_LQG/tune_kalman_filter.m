@@ -7,7 +7,7 @@ clc;
 %% 1. Paths and settings
 here = fileparts(mfilename('fullpath'));
 root = fileparts(here);
-modelDir = fullfile(root,'Identified_Models');
+modelDir = fullfile(root,'1_ARX_identification');
 modelNames = ["ARX1","ARX2","ARX3"];
 referenceName = "ARX1"; % Change only if a different reference is justified.
 assert(isfile(fullfile(here,'Kalman_Filter_Predictor.m')), ...

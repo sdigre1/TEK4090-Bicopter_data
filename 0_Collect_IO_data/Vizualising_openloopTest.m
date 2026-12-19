@@ -90,7 +90,7 @@ function fig = plot_io(path, opts)
 end
 
 function root = repo_root()
-% Repo root: the folder that holds setup_paths.m and Identified_Models/.
+% Repo root: the folder that holds setup_paths.m and 1_ARX_identification/.
 % Looked for from this file's folder, then the file open in the editor,
 % then the current folder, so the script runs with any current folder
 % (Run button, Run Section or typed in the Command Window).
@@ -104,7 +104,7 @@ function root = repo_root()
         d = starts{i};
         for up = 0:2
             if ~isempty(d) && isfile(fullfile(d, 'setup_paths.m')) ...
-                    && isfolder(fullfile(d, 'Identified_Models'))
+                    && isfolder(fullfile(d, '1_ARX_identification'))
                 root = d;
                 return
             end

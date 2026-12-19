@@ -12,7 +12,7 @@
 % the seeds as a shaded band (min-max by default, see "band" below).
 %
 % Reads only:  ARX1.mat, ARX2.mat, ARX3.mat, ARX2_ensemble.mat,
-%              ARX3_ensemble.mat (../Identified_Models/)
+%              ARX3_ensemble.mat (../1_ARX_identification/, written by step 1)
 %              and the validation run openloop_VAL_*.mat (../0_Collect_IO_data/).
 % Writes only: figures/ in this folder (PDF + PNG of every figure and
 %              ARX_comparison_metrics.csv). No existing file is changed.
@@ -30,7 +30,7 @@ repo = repo_root();                       % any current folder works (see repo_r
 here = fullfile(repo, '2_ARX_quality_models');
 
 % Where to look (first folder that has the file wins)
-model_dirs = {fullfile(repo,'Identified_Models'), here};
+model_dirs = {fullfile(repo,'1_ARX_identification'), here};
 data_dirs  = {fullfile(repo,'0_Collect_IO_data'), here};
 val_file   = "";      % "" = the run the models were scored on (ARX1.info.file_val), else give a path
 out_dir    = fullfile(here, 'figures');
@@ -552,7 +552,7 @@ function f = nrmse_fit(y_hat, y_ref)
 end
 
 function root = repo_root()
-% Repo root: the folder that holds setup_paths.m and Identified_Models/.
+% Repo root: the folder that holds setup_paths.m and 1_ARX_identification/.
 % Looked for from this file's folder, then the file open in the editor,
 % then the current folder, so the script runs with any current folder
 % (Run button, Run Section or typed in the Command Window).
@@ -566,7 +566,7 @@ function root = repo_root()
         d = starts{i};
         for up = 0:2
             if ~isempty(d) && isfile(fullfile(d, 'setup_paths.m')) ...
-                    && isfolder(fullfile(d, 'Identified_Models'))
+                    && isfolder(fullfile(d, '1_ARX_identification'))
                 root = d;
                 return
             end

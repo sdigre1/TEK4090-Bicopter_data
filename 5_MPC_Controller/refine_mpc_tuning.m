@@ -31,7 +31,7 @@ boundTol = 1e-6; slackTol = 1e-8;
 assert(all(isfinite(rateWeights) & rateWeights>0) && numel(unique(rateWeights))==numel(rateWeights), 'Invalid rate weight grid.');
 
 %% 2. Load and validate models
-modelDir = fullfile(root,'Identified_Models');
+modelDir = fullfile(root,'1_ARX_identification');
 M = cell(3,1);
 for m = 1:3
     filename = fullfile(modelDir,char(names(m)+".mat"));

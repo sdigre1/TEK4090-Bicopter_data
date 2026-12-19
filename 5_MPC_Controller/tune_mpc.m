@@ -32,7 +32,7 @@ assert(isempty(intersect(trainSeeds,valSeeds)), 'Training and validation seeds o
 assert(all(isfinite(rateWeights) & rateWeights>0) && numel(unique(rateWeights))==numel(rateWeights), 'Invalid rate weight grid.');
 
 %% 2. Load and validate models
-modelDir = fullfile(root,'Identified_Models');
+modelDir = fullfile(root,'1_ARX_identification');
 M = cell(3,1);
 for m = 1:3
     filename = fullfile(modelDir,char(names(m)+".mat"));
