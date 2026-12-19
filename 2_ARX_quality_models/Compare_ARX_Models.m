@@ -7,15 +7,19 @@
 %           (a) against the measured angle, as compare(z_val,G1,G2,G3,Inf)
 %           (b) ARX2 and ARX3 against the ARX1 output (ARX1 = truth plant
 %               in the closed-loop simulations)
+%   Fig. 6  The quality ladder from ARX_ladder.mat: fit vs ARX1 and DC gain
+%           against the added noise (every level x seed), and step
+%           responses of the representative models of several levels
 % ARX2 and ARX3 were identified for 10 noise seeds each (ARX2_ensemble.mat,
 % ARX3_ensemble.mat). The saved model is drawn as a line and the spread over
 % the seeds as a shaded band (min-max by default, see "band" below).
 %
 % Reads only:  ARX1.mat, ARX2.mat, ARX3.mat, ARX2_ensemble.mat,
-%              ARX3_ensemble.mat (../1_ARX_identification/, written by step 1)
+%              ARX3_ensemble.mat, ARX_ladder.mat (../1_ARX_identification/, written by step 1)
 %              and the validation run openloop_VAL_*.mat (../0_Collect_IO_data/).
-% Writes only: figures/ in this folder (PDF + PNG of every figure and
-%              ARX_comparison_metrics.csv). No existing file is changed.
+% Writes only: figures/ in this folder (PDF + PNG of every figure,
+%              ARX_comparison_metrics.csv and ARX_ladder_levels.csv).
+%              No other file is changed.
 %
 % The validation run is lined up exactly as in Run_Bicopter_ARX_Models
 % (input rebuilt from en, motors-off tail dropped, mean removed), so the
@@ -397,6 +401,106 @@ d2 = max(abs(fit_vs_ARX1_fresh - fit_ref_sim_saved));
 if d1 > 0.5 || d2 > 0.5
     warning(['Fits differ from the values saved in ARXn.mat (by up to %.1f and %.1f points). ' ...
         'Check that the validation run and its alignment are the ones used in Run_Bicopter_ARX_Models.'], d1, d2);
+end
+
+%% Fig. 6: the quality ladder (every model of the step 1 noise sweep)
+% ARX_ladder.mat (written by step 1) holds ARX1 and every noise level x
+% seed of the sweep. (a) simulation fit vs ARX1 on the fresh input and
+% (b) DC gain relative to ARX1, both against the added noise: one dot per
+% model, the line joins the representative model of each level, ARX2 and
+% ARX3 (the named models) as diamonds. (c) step responses of ARX1 and the
+% representatives of every other level, one blue from light (little noise)
+% to dark (much noise), labelled at the line ends with the noise factor.
+% Skipped with a message if ARX_ladder.mat is missing.
+f_lad = fullfile(mdir, 'ARX_ladder.mat');
+if ~isfile(f_lad)
+    fprintf('No ARX_ladder.mat in %s: Fig. 6 skipped. Run step 1 with do_sweep = true.\n', mdir);
+else
+    LD  = load(f_lad);
+    L   = LD.ladder(:);
+    nf  = [L.noise_factor].';
+    lv  = [L.level].';
+    rep = [L.is_rep].';
+    fitL = [L.fit_ref_sim].';
+    dcL  = [L.dc_ratio].';
+    tauL = -Ts ./ log([L.max_pole].');
+    levels = unique(lv);
+    n_lev  = numel(levels);
+    n_per  = nnz(lv == levels(end));
+    fprintf('Ladder: %d models (ARX1 + %d levels x %d seeds), %d unstable\n', ...
+        numel(L), n_lev - 1, n_per, nnz(~[L.stable]));
+
+    % Numbers per level, for a table in the paper
+    vn = {'level','noise_factor','n_models','fit_vs_ARX1_mean','fit_vs_ARX1_min','fit_vs_ARX1_max', ...
+          'dc_ratio_mean','dc_ratio_min','dc_ratio_max','tau_dom_mean_s'};
+    lvl_tab = array2table(zeros(n_lev, numel(vn)), 'VariableNames', vn);
+    for i = 1:n_lev
+        kk = lv == levels(i);
+        lvl_tab{i,:} = [levels(i), nf(find(kk, 1)), nnz(kk), mean(fitL(kk)), min(fitL(kk)), ...
+            max(fitL(kk)), mean(dcL(kk)), min(dcL(kk)), max(dcL(kk)), mean(tauL(kk))];
+    end
+    disp(lvl_tab);
+    if save_figs
+        if ~isfolder(out_dir), mkdir(out_dir); end
+        writetable(lvl_tab, fullfile(out_dir, 'ARX_ladder_levels.csv'));
+    end
+
+    lad_col  = [0.145 0.490 0.878];              % #257de0: the ladder is one series, one hue
+    seed_col = tint(lad_col);
+    fig6 = new_fig('ARX quality ladder', col2, 2.85);
+    tl = tiledlayout(fig6, 1, 3, 'TileSpacing', 'compact', 'Padding', 'compact');
+    yq    = {fitL, dcL};
+    ylabs = {'Simulation fit vs ARX1 [%]', 'DC gain / DC gain of ARX1'};
+    ttl   = {'(a) Fit vs ARX1', '(b) DC gain'};
+    for p = 1:2
+        ax = nexttile(tl);  hold(ax, 'on');
+        hs = scatter(ax, nf, yq{p}, 10, seed_col, 'filled');
+        xr = nf(rep);  yr = yq{p}(rep);
+        [xr, o] = sort(xr);  yr = yr(o);
+        hr = plot(ax, xr, yr, '-o', 'Color', lad_col, 'LineWidth', lw, ...
+            'MarkerSize', 3.5, 'MarkerFaceColor', lad_col);
+        hn = gobjects(1, 2);
+        for i = 2:3
+            nm = names{i};
+            if p == 1, yv = Rep.(nm).fit_ARX1_ref; else, yv = Rep.(nm).dc / Rep.ARX1.dc; end
+            xv = get_or(M.(nm), 'noise_factor', NaN);
+            hn(i-1) = plot(ax, xv, yv, 'd', 'MarkerFaceColor', C.(nm), ...
+                'MarkerEdgeColor', 'w', 'MarkerSize', 6.5);          % white ring: it sits on the ladder line
+            text(ax, xv, yv, ['   ' nm], 'VerticalAlignment', 'bottom');
+        end
+        xlim(ax, [-0.1, max(nf) + 0.15]);
+        xlabel(ax, 'Added noise std / std(y)');
+        ylabel(ax, ylabs{p});
+        title(ax, ttl{p}, 'FontWeight', 'normal');
+        if p == 1
+            lg = legend(ax, [hs hr hn], {sprintf('Each model (%d noise seeds per level)', n_per), ...
+                'Representative of each level', 'ARX2 (named model)', 'ARX3 (named model)'}, ...
+                'NumColumns', 4, 'Box', 'off');
+            lg.Layout.Tile = 'south';
+        end
+    end
+
+    % (c) step responses: every other level keeps the shades distinguishable
+    ax = nexttile(tl);  hold(ax, 'on');
+    show_nf = [0.5 1 1.5 2 3];
+    ramp = [132 185 243; 51 140 237; 35 112 205; 23 87 172; 14 61 126] / 255;   % light -> dark
+    yline(ax, 0, '-', 'Color', [0.6 0.6 0.6], 'LineWidth', 0.5);
+    y_end = Rep.ARX1.step(end) * to_deg;
+    plot(ax, t_st, Rep.ARX1.step * to_deg, '-', 'Color', C.ARX1, 'LineWidth', lw);
+    text(ax, t_st(end), y_end, ' ARX1', 'VerticalAlignment', 'middle');
+    for j = 1:numel(show_nf)
+        kk = find(rep & abs(nf - show_nf(j)) < 1e-9, 1);
+        if isempty(kk), continue; end
+        ys = filter(L(kk).b, L(kk).a, u_step * ones(n_st, 1)) * to_deg;
+        plot(ax, t_st, ys, '-', 'Color', ramp(min(j, size(ramp, 1)), :), 'LineWidth', lw);
+        text(ax, t_st(end), ys(end), sprintf(' %.1f', show_nf(j)), 'VerticalAlignment', 'middle');
+    end
+    xlim(ax, [0, 1.17 * t_step]);
+    xlabel(ax, 'Time [s]');
+    ylabel(ax, sprintf('\\theta [deg], step u = +%g PWM', u_step));
+    title(ax, '(c) Step, label = noise factor', 'FontWeight', 'normal');
+    style_fig(fig6, font, fs);
+    save_fig(fig6, out_dir, 'ARX_ladder', save_figs, png_dpi);
 end
 
 %% Local functions
