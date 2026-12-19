@@ -1,5 +1,5 @@
 function tune_kalman_filter
-% Run from Controllers. Uses existing Kalman_Filter_Predictor.m.
+% Lives in 4_Kalman_Filter_LQG/. Uses Kalman_Filter_Predictor.m in the same folder.
 % Nominal (no jamming) open-loop tuning on a common simulated plant.
 
 clc;
@@ -11,7 +11,7 @@ modelDir = fullfile(root,'Identified_Models');
 modelNames = ["ARX1","ARX2","ARX3"];
 referenceName = "ARX1"; % Change only if a different reference is justified.
 assert(isfile(fullfile(here,'Kalman_Filter_Predictor.m')), ...
-    'Place the existing Kalman_Filter_Predictor.m in Controllers.');
+    'Kalman_Filter_Predictor.m must be in 4_Kalman_Filter_LQG.');
 addpath(here,'-begin');
 
 qValues = 10.^(-8:-3);             % Q_filter = q*eye(nx)
@@ -67,7 +67,7 @@ trainData = makeData(plant,t,u,QplantScale,Rsensor,trainSeeds,angleLimit);
 valData = makeData(plant,t,u,QplantScale,Rsensor,validationSeeds,angleLimit);
 
 %% 4. New results folder; preserve exact models used
-outDir = fullfile(root,'Results','Kalman_Tuning', ...
+outDir = fullfile(here,'results','Kalman_tuning', ...
     ['run_' char(datetime('now','Format','yyyyMMdd_HHmmss_SSS'))]);
 assert(~isfolder(outDir),'Results folder already exists. Run again.');
 mkdir(outDir);

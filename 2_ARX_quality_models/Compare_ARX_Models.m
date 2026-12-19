@@ -12,8 +12,8 @@
 % the seeds as a shaded band (min-max by default, see "band" below).
 %
 % Reads only:  ARX1.mat, ARX2.mat, ARX3.mat, ARX2_ensemble.mat,
-%              ARX3_ensemble.mat (../Identified_Models/, or this folder)
-%              and the validation run openloop_VAL_*.mat (../1_Collect_IO_data/).
+%              ARX3_ensemble.mat (../Identified_Models/)
+%              and the validation run openloop_VAL_*.mat (../0_Collect_IO_data/).
 % Writes only: figures/ in this folder (PDF + PNG of every figure and
 %              ARX_comparison_metrics.csv). No existing file is changed.
 %
@@ -38,8 +38,8 @@ if isempty(here), here = pwd; end
 repo = fileparts(here);
 
 % Where to look (first folder that has the file wins)
-model_dirs = {here, fullfile(repo,'Identified_Models'), fullfile(repo,'models','identified')};
-data_dirs  = {fullfile(repo,'1_Collect_IO_data'), fullfile(repo,'data','measurements'), here};
+model_dirs = {fullfile(repo,'Identified_Models'), here};
+data_dirs  = {fullfile(repo,'0_Collect_IO_data'), here};
 val_file   = "";      % "" = the run the models were scored on (ARX1.info.file_val), else give a path
 out_dir    = fullfile(here, 'figures');
 save_figs  = true;

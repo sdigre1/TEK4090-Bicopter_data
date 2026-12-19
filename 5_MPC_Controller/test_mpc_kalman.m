@@ -4,8 +4,8 @@ close all;
 
 rng(1);
 
-%% Add Kalman filter directory
-addpath('../Kalman_Filter');
+%% Add the step folders (Kalman filter is in 4_Kalman_Filter_LQG)
+addpath('..'); setup_paths();
 
 %% Load identified model
 model = load('../Identified_Models/ARX1.mat');

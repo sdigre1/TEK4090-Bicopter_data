@@ -17,3 +17,7 @@ __pycache__/
 *.pyc
 .ipynb_checkpoints/
 .venv/
+
+# MATLAB run output: raw tuning runs and synthetic dry runs
+run_*/
+dryrun/

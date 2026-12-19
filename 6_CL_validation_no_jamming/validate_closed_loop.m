@@ -4,6 +4,15 @@ clear;
 clc;
 close all;
 
+
+%% Paths: step folders (Kalman filter, MPC)
+
+addpath('..');
+
+root = setup_paths();
+
+results_dir = fullfile(root,'6_CL_validation_no_jamming','results');
+
 Seed = 1;
 rng(Seed);
 
@@ -12,7 +21,7 @@ rng(Seed);
 
 model_name = 'ARX1'; % Change to ARX2 or ARX3 for each experiment
 
-model = load(['../Identified_Models/' model_name '.mat']);
+model = load(fullfile(root,'Identified_Models',[model_name '.mat']));
 
 A = model.A;
 B = model.B;
@@ -27,7 +36,7 @@ nx = size(A,1);
 
 % Keep ARX1 as the reference plant for all experiments
 
-plant = load('../Identified_Models/ARX1.mat');
+plant = load(fullfile(root,'Identified_Models','ARX1.mat'));
 
 A_plant = plant.A;
 B_plant = plant.B;
@@ -307,7 +316,7 @@ grid on;
 
 %% Save simulation data
 
-save(['Nominal_' model_name '.mat'], ...
+save(fullfile(results_dir,['Nominal_' model_name '.mat']), ...
     'model_name','Ts','t','r', ...
     'x_true','x_est','y_true','y_meas','y_est','u', ...
     'tracking_error','estimation_error', ...
@@ -316,7 +325,7 @@ save(['Nominal_' model_name '.mat'], ...
 
 %% Save results to CSV file
 
-filename = 'nominal_validation_results.csv';
+filename = fullfile(results_dir,'nominal_validation_results.csv');
 
 if isfile(filename)
 

@@ -24,7 +24,7 @@ p=M{1}; Ts=p.Ts; np=size(p.A,1);
 assert(all(cellfun(@(s) abs(s.Ts-Ts)<1e-9,M)),'Sample times must match.');
 t=(0:floor(Tsim/Ts+1e-9))'*Ts; N=numel(t);
 ref=amplitude*sin(2*pi*frequency*t);
-out=fullfile(root,'Results','LQR_Tuning',['run_' char(datetime('now','Format','yyyyMMdd_HHmmss_SSS'))]);
+out=fullfile(here,'results','LQR_tuning',['run_' char(datetime('now','Format','yyyyMMdd_HHmmss_SSS'))]);
 mkdir(out); mkdir(fullfile(out,'Model_Snapshot'));
 for m=1:3
     f=char(names(m)+".mat"); copyfile(fullfile(modelDir,f),fullfile(out,'Model_Snapshot',f));

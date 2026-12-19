@@ -1,12 +1,13 @@
 function refine_mpc_tuning
 % Targeted nominal MPC sweep and noise-free / zero-input diagnostics.
-% Place in Controllers/ alongside create_mpc.m and Kalman_Filter_Predictor.m.
+% Lives in 5_MPC_Controller/; Kalman_Filter_Predictor.m comes from 4_Kalman_Filter_LQG/.
 clc;
 here = fileparts(mfilename('fullpath'));
 root = fileparts(here);
+addpath(root); setup_paths();          % step folders, incl. 4_Kalman_Filter_LQG
 addpath(here,'-begin');
-assert(isfile(fullfile(here,'create_mpc.m')), 'Missing create_mpc.m in Controllers.');
-assert(isfile(fullfile(here,'Kalman_Filter_Predictor.m')), 'Missing Kalman_Filter_Predictor.m.');
+assert(isfile(fullfile(here,'create_mpc.m')), 'Missing create_mpc.m in 5_MPC_Controller.');
+assert(exist('Kalman_Filter_Predictor','file')==2, 'Missing Kalman_Filter_Predictor.m (4_Kalman_Filter_LQG).');
 assert(exist('mpcmove','file')~=0 || ~isempty(which('mpc')), 'MPC Toolbox is required.');
 oldVerbosity = mpcverbosity('off');
 verbosityCleanup = onCleanup(@() mpcverbosity(oldVerbosity)); %#ok<NASGU>
@@ -53,7 +54,7 @@ ref = amplitude*sin(2*pi*frequency*t);
 zeroOutputRMSE = rad2deg(sqrt(mean(ref.^2)));
 
 %% 3. Results and experiment settings
-out = fullfile(root,'Results','MPC_Refinement',['run_' char(datetime('now','Format','yyyyMMdd_HHmmss_SSS'))]);
+out = fullfile(here,'results','MPC_refinement',['run_' char(datetime('now','Format','yyyyMMdd_HHmmss_SSS'))]);
 mkdir(out); mkdir(fullfile(out,'Model_Snapshot'));
 for m = 1:3
     f = char(names(m)+".mat");
@@ -61,7 +62,7 @@ for m = 1:3
 end
 copyfile([mfilename('fullpath') '.m'],out);
 copyfile(fullfile(here,'create_mpc.m'),out);
-copyfile(fullfile(here,'Kalman_Filter_Predictor.m'),out);
+copyfile(which('Kalman_Filter_Predictor'),out);
 settings = table(Ts,Tsim,amplitude,frequency,uMax,thetaMax,Np,Nc, ...
     outputWeight,mvWeight,qKF,rKF,qPlant,rSensor,boundTol,slackTol,zeroOutputRMSE);
 writetable(settings,fullfile(out,'experiment_settings.csv'));

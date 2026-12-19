@@ -5,6 +5,13 @@ clc;
 close all;
 
 
+%% Paths: step folders (Kalman filter, MPC, LQG, holdover time)
+
+addpath('..');
+
+root = setup_paths();
+
+
 %% Select identified models
 
 models = {'ARX1','ARX2','ARX3'};
@@ -373,9 +380,19 @@ end
 
 %% Create results directory
 
-if ~isfolder('Results')
+if run_jamming
 
-    mkdir('Results');
+    results_dir = fullfile(root,'9_Holdover_time_uncertainty','results');
+
+else
+
+    results_dir = fullfile(root,'6_CL_validation_no_jamming','results');
+
+end
+
+if ~isfolder(results_dir)
+
+    mkdir(results_dir);
 
 end
 
@@ -384,11 +401,11 @@ end
 
 if run_jamming
 
-    filename = 'Results/jamming_comparison';
+    filename = fullfile(results_dir,'jamming_comparison');
 
 else
 
-    filename = 'Results/nominal_comparison';
+    filename = fullfile(results_dir,'nominal_comparison');
 
 end
 
