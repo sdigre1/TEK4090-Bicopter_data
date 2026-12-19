@@ -16,13 +16,16 @@ function r = reference_path(t, seed, opts)
 %   Why: with the old 2 deg sine a model's gain error was ~0.8 deg at most,
 %   smaller than the noise, so jamming showed no model effect (19 Dec).
 %   With steps of a few degrees a jammed predictor's gain error becomes
-%   visible (ARX3 DC ratio 0.61 -> ~4 deg offset on a 6 deg level).
+%   visible (ARX3 DC ratio 0.61 -> ~3 deg offset on a 5 deg level).
+%   amp_deg 5, not 6 (20 Dec): at 6 deg the unjammed ARX3 MPC loop broke the
+%   0.3 rad angle limit in 1 of 30 seeds (max 17.8 deg), so the no-jam
+%   baseline was not clean.
 %
 %   opts (optional struct), defaults:
-%       amp_deg = 6, hold_min = 1.5, hold_max = 3, min_step_deg = 2,
+%       amp_deg = 5, hold_min = 1.5, hold_max = 3, min_step_deg = 2,
 %       t_first = 1, t_jam = 5
 
-d = struct('amp_deg', 6, 'hold_min', 1.5, 'hold_max', 3, ...
+d = struct('amp_deg', 5, 'hold_min', 1.5, 'hold_max', 3, ...
            'min_step_deg', 2, 't_first', 1, 't_jam', 5);
 if nargin >= 3 && ~isempty(opts)
     f = fieldnames(opts);

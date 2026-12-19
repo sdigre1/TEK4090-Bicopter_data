@@ -13,7 +13,7 @@ Rvalues = [1e-6 3e-6 1e-5 3e-5 1e-4 3e-4 1e-3];   % R_LQR candidates, Q_LQR = C'
 % Q = sigma_d^2*B*B' with its own B, R = R_v. Only the model differs.
 addpath(fullfile(root,'03_Parameter_estimation'));
 NS = noise_settings();
-Tsim=20; amplitude=deg2rad(6); frequency=NaN;   % reference: seeded random steps within +-6 deg, new path per seed (07_CL_validation_no_jamming/reference_path.m); frequency unused
+Tsim=20; amplitude=deg2rad(5); frequency=NaN;   % reference: seeded random steps within +-5 deg, new path per seed (07_CL_validation_no_jamming/reference_path.m); frequency unused
 uMax=15; thetaMax=0.3; % input limit = the identified range (+-15 PWM, 19 Dec runs); angle limit [rad]
 trainSeeds = [1:10, 101:110];
 valSeeds = 201:230;

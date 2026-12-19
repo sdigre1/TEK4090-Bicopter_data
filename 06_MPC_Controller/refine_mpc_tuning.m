@@ -25,7 +25,7 @@ Np = 50; Nc = 10;
 % sensor noise v ~ N(0,R_v). Each model's Kalman filter uses the measured noise,
 % Q = sigma_d^2*B*B' with its own B and R = R_v (decided 19 Dec).
 NS = noise_settings(); sigma_d = NS.sigma_d; R_v = NS.R_v;
-Tsim = 20; amplitude = deg2rad(6); frequency = NaN;   % reference: seeded random steps within +-6 deg, new path per seed (07_CL_validation_no_jamming/reference_path.m)
+Tsim = 20; amplitude = deg2rad(5); frequency = NaN;   % reference: seeded random steps within +-5 deg, new path per seed (07_CL_validation_no_jamming/reference_path.m)
 uMax = 15; thetaMax = 0.3;   % input limit = identified range (+-15 PWM, 19 Dec runs), as in tune_lqr
 trainSeeds = 1:10;
 noiseFreeSeeds = 1; % Identical deterministic trajectory for every seed

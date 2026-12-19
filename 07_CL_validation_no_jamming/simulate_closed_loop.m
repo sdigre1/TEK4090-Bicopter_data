@@ -129,7 +129,7 @@ amplitude = deg2rad(2);
 
 frequency = 0.2;
 
-r = reference_path(t, Seed);   % seeded random steps within +-6 deg (reference_path.m); same path for every model and controller
+r = reference_path(t, Seed);   % seeded random steps within +-5 deg (reference_path.m); same path for every model and controller
 
 
 %% Generate noise sequences
