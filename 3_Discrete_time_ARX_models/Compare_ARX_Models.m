@@ -1,0 +1,560 @@
+%% Compare_ARX_Models: how ARX1, ARX2 and ARX3 differ
+% Paper figures that show the three identified models side by side:
+%   Fig. 1  Step responses to a +7 PWM step (the RBS level of the runs)
+%   Fig. 2  Bode diagram, input u -> logged angle theta
+%   Fig. 3  Pole-zero maps: one panel per model and a zoom near z = 1
+%   Fig. 4  Simulation on the validation run:
+%           (a) against the measured angle, as compare(z_val,G1,G2,G3,Inf)
+%           (b) ARX2 and ARX3 against the ARX1 output (ARX1 = truth plant
+%               in the closed-loop simulations)
+% ARX2 and ARX3 were identified for 10 noise seeds each (ARX2_ensemble.mat,
+% ARX3_ensemble.mat). The saved model is drawn as a line and the spread over
+% the seeds as a shaded band (min-max by default, see "band" below).
+%
+% Reads only:  ARX1.mat, ARX2.mat, ARX3.mat, ARX2_ensemble.mat,
+%              ARX3_ensemble.mat (../Identified_Models/, or this folder)
+%              and the validation run openloop_VAL_*.mat (../1_Collect_IO_data/).
+% Writes only: figures/ in this folder (PDF + PNG of every figure and
+%              ARX_comparison_metrics.csv). No existing file is changed.
+%
+% The validation run is lined up exactly as in Run_Bicopter_ARX_Models
+% (input rebuilt from en, motors-off tail dropped, mean removed), so the
+% fits match ARX_quality_summary.csv.
+%
+% Written without MATLAB access: untested. Needs the System Identification
+% Toolbox (iddata, idpoly, compare, idinput) and R2020b or newer
+% (tiledlayout legends, exportgraphics).
+
+%% Settings
+here = fileparts(mfilename('fullpath'));
+if isempty(here)                          % e.g. run section by section
+    try
+        here = fileparts(matlab.desktop.editor.getActiveFilename);
+    catch
+        here = '';
+    end
+end
+if isempty(here), here = pwd; end
+repo = fileparts(here);
+
+% Where to look (first folder that has the file wins)
+model_dirs = {here, fullfile(repo,'Identified_Models'), fullfile(repo,'models','identified')};
+data_dirs  = {fullfile(repo,'1_Collect_IO_data'), fullfile(repo,'data','measurements'), here};
+val_file   = "";      % "" = the run the models were scored on (ARX1.info.file_val), else give a path
+out_dir    = fullfile(here, 'figures');
+save_figs  = true;
+show_native_compare = true;   % also draw MATLAB's own compare() plot (saved as PNG only)
+
+% What to plot
+u_step  = 7;            % step size [PWM counts], same as the RBS level +-7
+t_step  = 3;            % step response length [s]
+f_range = [0.01 50];    % Bode frequency range [Hz], 50 Hz = Nyquist
+f_band  = 50/30;        % RBS band edge [Hz] (band [0 1/30] of Nyquist = 0 to 1.67 Hz)
+t_show  = [10 20];      % time window shown in Fig. 4 [s]; the fits use the whole run
+band    = 'minmax';     % ensemble band: 'minmax' over the seeds, or 'std' (saved model +- n_std*std)
+n_std   = 2;
+pz_lim  = 1.5;          % half-width of the pole-zero panels
+pz_zoom = [0.93 1.17 -0.06 0.06];   % zoom near z = 1: [Re_min Re_max Im_min Im_max], holds the slowest
+                        % pole and the non-minimum-phase zero of every model (all on the real axis)
+to_deg  = 180/pi;       % angles are plotted in degrees
+
+% Fresh input used for the ladder score fit_ref_sim (same as Run_Bicopter_ARX_Models)
+seed_ref = 3;  u_band = [0 1/30];  u_amp = 7;
+
+% Paper style (IEEE: one column 3.5 in, two columns 7.16 in)
+col1 = 3.5;  col2 = 7.16;
+font = 'Times New Roman';  fs = 8;  png_dpi = 300;
+lw = 1.1;                              % model lines
+band_alpha = 0.22;
+C = struct('ARX1', [0.098 0.098 0.098], ...   % #191919, reference
+           'ARX2', [0.145 0.490 0.878], ...   % #257de0
+           'ARX3', [0.957 0.447 0.188], ...   % #f47230
+           'meas', [0.612 0.612 0.612], ...   % measured angle
+           'ref',  [0.700 0.700 0.700], ...   % ARX1 drawn for reference
+           'exc',  [0.935 0.935 0.935]);      % excited frequency band
+LS = struct('ARX1', '-', 'ARX2', '--', 'ARX3', '-.');
+if strcmp(band, 'std')
+    band_txt = sprintf('\\pm%g\\sigma', n_std);
+else
+    band_txt = 'range';
+end
+
+%% Load the models and the noise-seed ensembles
+names = {'ARX1','ARX2','ARX3'};
+mdir = first_dir_with(model_dirs, 'ARX1.mat');
+fprintf('Models from %s\n', mdir);
+M = struct();  Ens = struct();  has_ens = struct();
+for i = 1:3
+    nm = names{i};
+    M.(nm) = load(fullfile(mdir, [nm '.mat']));
+    fe = fullfile(mdir, [nm '_ensemble.mat']);
+    has_ens.(nm) = isfile(fe);
+    if has_ens.(nm)
+        E = load(fe);
+        n_mem  = size(E.a, 1);
+        stable = false(n_mem, 1);
+        for r = 1:n_mem, stable(r) = max(abs(roots(E.a(r,:)))) < 1; end
+        if ~all(stable)
+            warning('%s ensemble: %d unstable member(s) left out of the bands.', nm, nnz(~stable));
+        end
+        rep = find(E.seeds(:) == M.(nm).noise_seed, 1);
+        if isempty(rep) || max(abs(E.a(rep,:) - M.(nm).a(:).')) > 1e-10
+            warning('%s.mat is not one of the rows of %s_ensemble.mat.', nm, nm);
+        end
+        Ens.(nm) = struct('a', E.a(stable,:), 'b', E.b(stable,:), 'seeds', E.seeds(stable));
+        fprintf('%s: noise %.2f x std(y), %d seeds in the band, saved model = seed %d\n', ...
+            nm, E.noise_factor, nnz(stable), M.(nm).noise_seed);
+    end
+end
+Ts = M.ARX1.Ts;
+
+%% Load the validation run and line it up as in Run_Bicopter_ARX_Models
+f_val = pick_val_file(val_file, M.ARX1, data_dirs);
+fprintf('Validation run: %s\n', f_val);
+R = load(f_val);
+assert(abs(R.Ts - Ts) < 1e-12, 'Validation run has another Ts than the models.');
+[u_app, AL] = applied_input(double(R.u(:)), R.en(:));
+n_skip = 0;
+if isfield(M.ARX1, 'info') && isfield(M.ARX1.info, 'n_skip'), n_skip = double(M.ARX1.info.n_skip); end
+k = (n_skip+1 : AL.last).';
+z_val = detrend(iddata(double(R.y(k)), u_app(k), Ts, ...
+    'Name','Validation run', 'InputName','u', 'OutputName','theta'), 0);
+y_val = z_val.OutputData;
+N = numel(y_val);
+t = (0:N-1).' * Ts;
+
+% Fresh RBS input (never sent to the rig), only to reproduce fit_ref_sim
+rng_old = rng;
+rng(seed_ref);
+u_ref = idinput(numel(R.u), 'rbs', u_band, [-u_amp u_amp]);
+rng(rng_old);
+
+%% Responses of every model and every ensemble member
+n_st = round(t_step/Ts) + 1;
+t_st = (0:n_st-1).' * Ts;
+f = logspace(log10(f_range(1)), log10(f_range(2)), 600).';
+w = 2*pi*f*Ts;                          % [rad/sample]
+
+y1_val = filter(M.ARX1.b, M.ARX1.a, z_val.InputData);   % ARX1 output, noise free
+y1_ref = filter(M.ARX1.b, M.ARX1.a, u_ref);
+ph_ref = angle(arx_freq(M.ARX1.a, M.ARX1.b, w(1))) * 180/pi;   % all phases start on ARX1's branch
+arg = {Ts, z_val, u_ref, y1_val, y1_ref, n_st, u_step, w, ph_ref};
+
+Rep = struct();  Mem = struct();
+for i = 1:3
+    nm = names{i};
+    Rep.(nm) = model_responses(M.(nm).a, M.(nm).b, arg{:});
+    if has_ens.(nm)
+        for r = 1:size(Ens.(nm).a, 1)
+            Mem.(nm)(r) = model_responses(Ens.(nm).a(r,:), Ens.(nm).b(r,:), arg{:});
+        end
+    end
+end
+n_seeds = 0;
+for i = 1:3
+    if has_ens.(names{i}), n_seeds = max(n_seeds, numel(Mem.(names{i}))); end
+end
+band_lbl = sprintf('%s, %d seeds', band_txt, n_seeds);
+ens_names = names(cellfun(@(n) has_ens.(n), names));    % models with a band
+ens_back  = fliplr(ens_names);                         % draw ARX3 band first, ARX2 on top
+
+%% Fig. 1: step responses
+fig1 = new_fig('ARX step responses', col1, 2.8);
+ax = axes(fig1);  hold(ax, 'on');
+h = gobjects(0);  lbl = {};
+for i = 1:numel(ens_back)
+    nm = ens_back{i};
+    h(end+1) = draw_band(ax, t_st, [Mem.(nm).step]*to_deg, Rep.(nm).step*to_deg, ...
+        C.(nm), band, n_std, band_alpha); %#ok<SAGROW>
+    lbl{end+1} = sprintf('%s %s', nm, band_lbl); %#ok<SAGROW>
+end
+yline(ax, 0, '-', 'Color', [0.6 0.6 0.6], 'LineWidth', 0.5, 'HandleVisibility', 'off');
+hl = gobjects(1, 3);
+for i = 1:3
+    nm = names{i};
+    hl(i) = plot(ax, t_st, Rep.(nm).step*to_deg, LS.(nm), 'Color', C.(nm), 'LineWidth', lw);
+end
+lbl_l = cellfun(@(n) sprintf('%s (DC ratio %.2f)', n, Rep.(n).dc/Rep.ARX1.dc), names, 'UniformOutput', false);
+legend(ax, [hl fliplr(h)], [lbl_l fliplr(lbl)], 'Location', 'northoutside', ...
+    'NumColumns', 2, 'Box', 'off');
+xlabel(ax, 'Time [s]');
+ylabel(ax, sprintf('\\theta [deg], step u = +%g PWM', u_step));
+xlim(ax, [0 t_step]);
+style_fig(fig1, font, fs);
+save_fig(fig1, out_dir, 'ARX_step', save_figs, png_dpi);
+
+%% Fig. 2: Bode diagram
+fig2 = new_fig('ARX Bode diagram', col1, 3.6);
+tl = tiledlayout(fig2, 2, 1, 'TileSpacing', 'compact', 'Padding', 'compact');
+bode_q = {'mag', 'ph'};
+ylabs  = {'Magnitude [dB]', 'Phase [deg]'};
+steps  = [10 90];                       % y-limits rounded to multiples of these
+ax2 = gobjects(1, 2);
+for p = 1:2
+    ax = nexttile(tl);  hold(ax, 'on');  set(ax, 'XScale', 'log');
+    ax2(p) = ax;
+    allv = Rep.ARX1.(bode_q{p});
+    for i = 1:3
+        nm = names{i};
+        allv = [allv; Rep.(nm).(bode_q{p})]; %#ok<AGROW>
+        if has_ens.(nm), allv = [allv; reshape([Mem.(nm).(bode_q{p})], [], 1)]; end %#ok<AGROW>
+    end
+    yl = [floor(min(allv)/steps(p)) ceil(max(allv)/steps(p))] * steps(p);
+    hx = patch(ax, [f_range(1) f_band f_band f_range(1)], yl([1 1 2 2]), C.exc, 'EdgeColor', 'none');
+    h = gobjects(0);  lbl = {};
+    for i = 1:numel(ens_back)
+        nm = ens_back{i};
+        h(end+1) = draw_band(ax, f, [Mem.(nm).(bode_q{p})], Rep.(nm).(bode_q{p}), ...
+            C.(nm), band, n_std, band_alpha); %#ok<SAGROW>
+        lbl{end+1} = sprintf('%s %s', nm, band_lbl); %#ok<SAGROW>
+    end
+    hl = gobjects(1, 3);
+    for i = 1:3
+        nm = names{i};
+        hl(i) = plot(ax, f, Rep.(nm).(bode_q{p}), LS.(nm), 'Color', C.(nm), 'LineWidth', lw);
+    end
+    ylim(ax, yl);  xlim(ax, f_range);
+    ylabel(ax, ylabs{p});
+    set(ax, 'XMinorGrid', 'on');
+    if p == 2                           % phase ticks: multiples of 90 deg, at most ~6 ticks
+        cand = [90 180 360 720 1440];
+        dt = cand(find(diff(yl) ./ cand <= 6, 1));
+        if isempty(dt), dt = cand(end); end
+        set(ax, 'YTick', ceil(yl(1)/dt)*dt : dt : yl(2));
+    end
+end
+xlabel(ax2(2), 'Frequency [Hz]');
+set(ax2(1), 'XTickLabel', []);
+linkaxes(ax2, 'x');
+lg = legend(ax2(2), [hl fliplr(h) hx], [names fliplr(lbl) {sprintf('Excited band (0-%.2f Hz)', f_band)}], ...
+    'NumColumns', 2, 'Box', 'off');
+lg.Layout.Tile = 'north';
+style_fig(fig2, font, fs);
+save_fig(fig2, out_dir, 'ARX_bode', save_figs, png_dpi);
+
+%% Fig. 3: pole-zero maps
+fig3 = new_fig('ARX pole-zero maps', col2, 2.55);
+tl = tiledlayout(fig3, 1, 4, 'TileSpacing', 'compact', 'Padding', 'compact');
+th = linspace(0, 2*pi, 721);
+h_rep = gobjects(1, 3);  h_ens = struct();  h_ref = gobjects(0);
+for i = 1:4
+    ax = nexttile(tl);  hold(ax, 'on');
+    plot(ax, cos(th), sin(th), '-', 'Color', [0.55 0.55 0.55], 'LineWidth', 0.5);
+    xline(ax, 0, ':', 'Color', [0.7 0.7 0.7]);  yline(ax, 0, ':', 'Color', [0.7 0.7 0.7]);
+    if i <= 3
+        show = names(i);  lim = [-pz_lim pz_lim -pz_lim pz_lim];
+        title(ax, sprintf('(%c) %s', 'a'+i-1, names{i}), 'FontWeight', 'normal');
+        if i > 1                      % ARX1 behind the other models, for reference
+            h_ref = plot(ax, real(Rep.ARX1.poles), imag(Rep.ARX1.poles), 'x', 'Color', C.ref, 'MarkerSize', 5);
+            plot(ax, real(Rep.ARX1.zeros), imag(Rep.ARX1.zeros), 'o', 'Color', C.ref, 'MarkerSize', 4);
+        end
+    else
+        show = names;  lim = pz_zoom;
+        title(ax, '(d) Zoom near z = 1', 'FontWeight', 'normal');
+    end
+    for j = 1:numel(show)             % ensemble clouds first, saved models on top
+        nm = show{j};
+        if has_ens.(nm)
+            P = vertcat(Mem.(nm).poles);  Z = vertcat(Mem.(nm).zeros);
+            h_ens.(nm) = plot(ax, real(P), imag(P), '.', 'Color', tint(C.(nm)), 'MarkerSize', 5);
+            plot(ax, real(Z), imag(Z), 'o', 'Color', tint(C.(nm)), 'MarkerSize', 2.5);
+        end
+    end
+    for j = 1:numel(show)
+        nm = show{j};  q = find(strcmp(names, nm));
+        h_rep(q) = plot(ax, real(Rep.(nm).poles), imag(Rep.(nm).poles), 'x', ...
+            'Color', C.(nm), 'MarkerSize', 6, 'LineWidth', 1);
+        plot(ax, real(Rep.(nm).zeros), imag(Rep.(nm).zeros), 'o', ...
+            'Color', C.(nm), 'MarkerSize', 4.5, 'LineWidth', 0.8);
+        if i <= 3                     % zeros of the saved model outside the panel
+            zz = Rep.(nm).zeros;
+            n_out = nnz(real(zz) < lim(1) | real(zz) > lim(2) | imag(zz) < lim(3) | imag(zz) > lim(4));
+            if n_out > 0
+                text(ax, 0.97, 0.05, sprintf('%d zero(s) outside', n_out), ...
+                    'Units', 'normalized', 'HorizontalAlignment', 'right');
+            end
+        end
+    end
+    if i <= 3, set(ax, 'DataAspectRatio', [1 1 1]); end   % the zoom is stretched vertically
+    axis(ax, lim);
+    xlabel(ax, 'Re z');
+    if i == 1
+        ylabel(ax, 'Im z');
+        text(ax, 0.03, 0.95, '\times pole   \circ zero', 'Units', 'normalized', 'VerticalAlignment', 'top');
+    end
+end
+h_lg = h_rep;
+lbl  = cellfun(@(n) sprintf('%s (\\tau_{dom} = %.2f s)', n, Rep.(n).tau), names, 'UniformOutput', false);
+for i = 1:numel(ens_names)
+    h_lg(end+1) = h_ens.(ens_names{i}); %#ok<SAGROW>
+    lbl{end+1}  = sprintf('%s, %d seeds', ens_names{i}, numel(Mem.(ens_names{i}))); %#ok<SAGROW>
+end
+if ~isempty(h_ref)                    % legend handles must live in the axes the legend is on
+    h_lg(end+1) = plot(ax, NaN, NaN, 'x', 'Color', C.ref, 'MarkerSize', 5);
+    lbl{end+1} = 'ARX1 (reference, panels b-c)';
+end
+lg = legend(ax, h_lg, lbl, 'NumColumns', 3, 'Box', 'off');
+lg.Layout.Tile = 'south';
+style_fig(fig3, font, fs);
+save_fig(fig3, out_dir, 'ARX_pzmap', save_figs, png_dpi);
+
+%% Fig. 4: simulation on the validation run
+% (a) compare(z_val, G, Inf) for each model: pure simulation from the
+%     validation input, initial state estimated (compare's default), the
+%     same score as fit_val_sim in ARX_quality_summary.csv.
+% (b) zero-initial-state simulation of each model on the same input,
+%     scored against the ARX1 output (the truth plant of the simulations).
+fig4 = new_fig('ARX simulation on the validation run', col2, 4.2);
+tl = tiledlayout(fig4, 2, 1, 'TileSpacing', 'compact', 'Padding', 'compact');
+iw = t >= t_show(1) & t <= t_show(2);        % only the shown window is drawn
+tw = t(iw);
+panels = {'ycmp', 'ysim'};
+ax4 = gobjects(1, 2);
+hb_all = struct();
+for p = 1:2
+    ax = nexttile(tl);  hold(ax, 'on');
+    ax4(p) = ax;
+    h = gobjects(0);  lbl = {};
+    if p == 1
+        h(end+1) = plot(ax, tw, y_val(iw)*to_deg, '-', 'Color', C.meas, 'LineWidth', 0.6); %#ok<SAGROW>
+        lbl{end+1} = 'Measured (validation run)'; %#ok<SAGROW>
+    end
+    for i = 1:numel(ens_back)
+        nm = ens_back{i};
+        Y = [Mem.(nm).(panels{p})];
+        hb = draw_band(ax, tw, Y(iw,:)*to_deg, Rep.(nm).(panels{p})(iw)*to_deg, ...
+            C.(nm), band, n_std, band_alpha);
+        hb_all.(nm) = hb;
+    end
+    for i = 1:3
+        nm = names{i};
+        h(end+1) = plot(ax, tw, Rep.(nm).(panels{p})(iw)*to_deg, LS.(nm), 'Color', C.(nm), 'LineWidth', lw); %#ok<SAGROW>
+        if p == 1
+            lbl{end+1} = sprintf('%s (fit %.1f %%)', nm, Rep.(nm).fit_val); %#ok<SAGROW>
+        elseif i == 1
+            lbl{end+1} = 'ARX1 (reference)'; %#ok<SAGROW>
+        else
+            lbl{end+1} = sprintf('%s (fit vs ARX1 %.1f %%)', nm, Rep.(nm).fit_ARX1_val); %#ok<SAGROW>
+        end
+    end
+    for i = 1:numel(ens_names)
+        h(end+1) = hb_all.(ens_names{i}); %#ok<SAGROW>
+        lbl{end+1} = sprintf('%s %s', ens_names{i}, band_lbl); %#ok<SAGROW>
+    end
+    legend(ax, h, lbl, 'Location', 'northoutside', 'Orientation', 'horizontal', ...
+        'NumColumns', 3, 'Box', 'off');
+    ylabel(ax, '\theta [deg]');
+    text(ax, 0.005, 0.94, sprintf('(%c)', 'a'+p-1), 'Units', 'normalized', ...
+        'BackgroundColor', 'w', 'Margin', 1, 'VerticalAlignment', 'top');
+end
+xlabel(ax4(2), 'Time [s]');
+linkaxes(ax4, 'x');
+xlim(ax4(1), [max(t_show(1), t(1)) min(t_show(2), t(end))]);
+style_fig(fig4, font, fs);
+save_fig(fig4, out_dir, 'ARX_validation_sim', save_figs, png_dpi);
+
+if show_native_compare
+    G = struct();
+    for i = 1:3, G.(names{i}) = make_idpoly(M.(names{i}).a, M.(names{i}).b, Ts); end
+    fig5 = figure('Name', 'compare(z_val, G1, G2, G3, Inf)', 'Color', 'w');
+    compare(z_val, G.ARX1, G.ARX2, G.ARX3, Inf);
+    if save_figs, exportgraphics(fig5, fullfile(out_dir, 'ARX_compare_native.png'), 'Resolution', png_dpi); end
+end
+
+%% Numbers behind the figures
+% fit_val_sim       : compare(z_val, G, Inf) on the validation run [%]
+% fit_vs_ARX1_val   : simulation fit against ARX1 on the validation input [%]
+% fit_vs_ARX1_fresh : same on the fresh RBS input (seed_ref), = fit_ref_sim of the summary
+% *_saved           : the value stored in ARXn.mat, to check that this script agrees
+% dc_ratio          : DC gain relative to ARX1;  dc_deg_per_pwm : DC gain [deg per PWM count]
+% p_dom, tau_dom_s  : slowest pole and its time constant -Ts/ln|p| [s]
+% n_zeros_outside_uc: non-minimum-phase zeros;  gain_nyquist_dB : |G| at 50 Hz
+% *_ens_min/max     : range over the noise seeds (NaN for ARX1)
+col  = @(fun) cellfun(fun, names).';
+erng = @(nm, fld, fun) ens_stat(Mem, has_ens, nm, fld, fun);
+model              = string(names).';
+noise_factor       = col(@(n) get_or(M.(n), 'noise_factor', 0));
+fit_val_sim        = col(@(n) Rep.(n).fit_val);
+fit_val_sim_saved  = col(@(n) get_or(M.(n), 'fit_val_sim', NaN));
+fit_vs_ARX1_val    = col(@(n) Rep.(n).fit_ARX1_val);
+fit_vs_ARX1_fresh  = col(@(n) Rep.(n).fit_ARX1_ref);
+fit_ref_sim_saved  = col(@(n) get_or(M.(n), 'fit_ref_sim', NaN));
+fit_vs_ARX1_val_ens_min = col(@(n) erng(n, 'fit_ARX1_val', @min));
+fit_vs_ARX1_val_ens_max = col(@(n) erng(n, 'fit_ARX1_val', @max));
+dc_deg_per_pwm     = col(@(n) Rep.(n).dc * to_deg);
+dc_ratio           = col(@(n) Rep.(n).dc / Rep.ARX1.dc);
+dc_ratio_ens_min   = col(@(n) erng(n, 'dc', @max) / Rep.ARX1.dc);   % DC gains are negative
+dc_ratio_ens_max   = col(@(n) erng(n, 'dc', @min) / Rep.ARX1.dc);
+p_dom              = col(@(n) Rep.(n).p_dom);
+tau_dom_s          = col(@(n) Rep.(n).tau);
+tau_dom_ens_min    = col(@(n) erng(n, 'tau', @min));
+tau_dom_ens_max    = col(@(n) erng(n, 'tau', @max));
+n_zeros_outside_uc = col(@(n) nnz(abs(Rep.(n).zeros) > 1));
+gain_nyquist_dB    = col(@(n) Rep.(n).mag(end));
+T = table(model, noise_factor, fit_val_sim, fit_val_sim_saved, fit_vs_ARX1_val, ...
+    fit_vs_ARX1_val_ens_min, fit_vs_ARX1_val_ens_max, fit_vs_ARX1_fresh, fit_ref_sim_saved, ...
+    dc_deg_per_pwm, dc_ratio, dc_ratio_ens_min, dc_ratio_ens_max, p_dom, tau_dom_s, ...
+    tau_dom_ens_min, tau_dom_ens_max, n_zeros_outside_uc, gain_nyquist_dB);
+disp(T);
+if save_figs
+    writetable(T, fullfile(out_dir, 'ARX_comparison_metrics.csv'));
+    fprintf('Figures and ARX_comparison_metrics.csv written to %s\n', out_dir);
+end
+d1 = max(abs(fit_val_sim - fit_val_sim_saved));
+d2 = max(abs(fit_vs_ARX1_fresh - fit_ref_sim_saved));
+if d1 > 0.5 || d2 > 0.5
+    warning(['Fits differ from the values saved in ARXn.mat (by up to %.1f and %.1f points). ' ...
+        'Check that the validation run and its alignment are the ones used in Run_Bicopter_ARX_Models.'], d1, d2);
+end
+
+%% Local functions
+function S = model_responses(a, b, Ts, z_val, u_ref, y1_val, y1_ref, n_st, u_step, w, ph_ref)
+    % Every quantity the figures need, for one ARX model A(q) y = B(q) u.
+    a = a(:).';  b = b(:).';
+    S.step = filter(b, a, u_step * ones(n_st, 1));
+    H = arx_freq(a, b, w);
+    S.mag = 20*log10(abs(H));
+    ph = unwrap(angle(H)) * 180/pi;
+    S.ph = ph - 360 * round((ph(1) - ph_ref) / 360);   % same 360-deg branch as ARX1
+    [yh, fit] = compare(z_val, make_idpoly(a, b, Ts), Inf);
+    S.ycmp = yh.OutputData;
+    S.fit_val = first_fit(fit);
+    S.ysim = filter(b, a, z_val.InputData);
+    S.fit_ARX1_val = nrmse_fit(S.ysim, y1_val);
+    S.fit_ARX1_ref = nrmse_fit(filter(b, a, u_ref), y1_ref);
+    S.dc = sum(b) / sum(a);
+    S.poles = roots(a);
+    S.zeros = roots(b(find(b ~= 0, 1):end));
+    S.p_dom = max(abs(S.poles));
+    S.tau = -Ts / log(S.p_dom);
+end
+
+function H = arx_freq(a, b, w)
+    % B(e^jw)/A(e^jw) for B(q) = b0 + b1 q^-1 + ..., A(q) = 1 + a1 q^-1 + ...
+    zi = exp(-1i * w(:));
+    H = polyval(fliplr(b(:).'), zi) ./ polyval(fliplr(a(:).'), zi);
+end
+
+function g = make_idpoly(a, b, Ts)
+    % Leading zeros in b give the delay (nk = 1 here). The noise variance
+    % does not matter for simulation.
+    g = idpoly(a(:).', b(:).', 1, 1, 1, 1, Ts);
+    g.InputName = {'u'};
+    g.OutputName = {'theta'};
+end
+
+function h = draw_band(ax, x, Y, y_rep, col, kind, n_std, alpha)
+    % Shaded band over the ensemble members (one column of Y per member).
+    x = x(:);
+    if strcmp(kind, 'std')
+        s  = std(Y, 0, 2);
+        lo = y_rep(:) - n_std * s;
+        hi = y_rep(:) + n_std * s;
+    else
+        lo = min(Y, [], 2);
+        hi = max(Y, [], 2);
+    end
+    h = fill(ax, [x; flipud(x)], [lo; flipud(hi)], col, 'EdgeColor', 'none', 'FaceAlpha', alpha);
+end
+
+function c = tint(c)
+    c = c + (1 - c) * 0.55;               % lighter shade of a series colour
+end
+
+function fig = new_fig(name, w, h)
+    fig = figure('Name', name, 'Color', 'w', 'Units', 'inches');
+    fig.Position(3:4) = [w h];
+end
+
+function style_fig(fig, font, fs)
+    set(findall(fig, '-property', 'FontName'), 'FontName', font);
+    set(findall(fig, '-property', 'FontSize'), 'FontSize', fs);
+    ax = findall(fig, 'Type', 'axes');
+    set(ax, 'Box', 'on', 'LineWidth', 0.5, 'XGrid', 'on', 'YGrid', 'on', ...
+        'GridAlpha', 0.12, 'MinorGridAlpha', 0.06, 'Layer', 'top', 'TickLength', [0.015 0.015]);
+end
+
+function save_fig(fig, out_dir, name, do_save, dpi)
+    if ~do_save, return; end
+    if ~isfolder(out_dir), mkdir(out_dir); end
+    drawnow;
+    exportgraphics(fig, fullfile(out_dir, [name '.pdf']), 'ContentType', 'vector', 'BackgroundColor', 'white');
+    exportgraphics(fig, fullfile(out_dir, [name '.png']), 'Resolution', dpi, 'BackgroundColor', 'white');
+end
+
+function d = first_dir_with(dirs, fname)
+    for i = 1:numel(dirs)
+        if isfile(fullfile(dirs{i}, fname)), d = dirs{i}; return; end
+    end
+    error('%s not found in: %s', fname, strjoin(dirs, ', '));
+end
+
+function f = pick_val_file(val_file, M1, dirs)
+    % The run named in ARX1.info.file_val if it can be found, else the
+    % newest openloop_VAL_*.mat in the data folders.
+    if strlength(string(val_file)) > 0
+        f = char(val_file);
+        assert(isfile(f), 'Validation file not found: %s', f);
+        return
+    end
+    want = '';
+    if isfield(M1, 'info') && isfield(M1.info, 'file_val')
+        want = regexprep(char(M1.info.file_val), '^.*[\\/]', '');   % file name only
+    end
+    if ~isempty(want)
+        for i = 1:numel(dirs)
+            if isfile(fullfile(dirs{i}, want)), f = fullfile(dirs{i}, want); return; end
+        end
+    end
+    L = [];
+    for i = 1:numel(dirs)
+        if isfolder(dirs{i}), L = [L; dir(fullfile(dirs{i}, 'openloop_VAL_*.mat'))]; end %#ok<AGROW>
+    end
+    assert(~isempty(L), 'No openloop_VAL_*.mat in: %s', strjoin(dirs, ', '));
+    [~, j] = max([L.datenum]);
+    f = fullfile(L(j).folder, L(j).name);
+    if ~isempty(want)
+        warning('%s (the run the models were scored on) not found. Using %s.', want, L(j).name);
+    end
+end
+
+function [u_app, AL] = applied_input(u, en)
+    % Same as in Run_Bicopter_ARX_Models: input applied by the rig at each
+    % logged step. en = 1: the next input sample. en = 0: motors off (u = 0).
+    u = u(:);  en = en(:) ~= 0;  n = numel(u);
+    assert(numel(en) == n, 'en and u have different lengths.');
+    if all(en)
+        warning('en is 1 for the whole log. Assuming the usual 1-sample offset.');
+        en = [true(n-1, 1); false];
+    end
+    if ~en(end)
+        c = n - sum(en);
+    else
+        c = 1;
+        warning('Run did not reach the end of the input. Assuming the usual 1-sample offset.');
+    end
+    idx = c + cumsum(en);
+    assert(c >= 1 && max(idx(en)) <= n, 'Cannot line up input and output. Check the run.');
+    u_app = zeros(n, 1);
+    u_app(en) = u(idx(en));
+    AL.c = c;
+    AL.last = find(en, 1, 'last');
+    AL.dropouts = nnz(~en(1:AL.last));
+end
+
+function v = ens_stat(Mem, has_ens, nm, fld, fun)
+    if has_ens.(nm), v = fun([Mem.(nm).(fld)]); else, v = NaN; end
+end
+
+function v = get_or(S, fld, default)
+    if isfield(S, fld), v = double(S.(fld)); else, v = default; end
+end
+
+function f = first_fit(f)
+    if iscell(f), f = f{1}; end
+    f = double(f(1));
+end
+
+function f = nrmse_fit(y_hat, y_ref)
+    f = 100 * (1 - norm(y_ref - y_hat) / norm(y_ref - mean(y_ref)));
+end
