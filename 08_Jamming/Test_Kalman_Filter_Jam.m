@@ -1,8 +1,8 @@
-%% Step 7: Kalman filter / predictor in a jam (open loop)
-% Same plant, noise and filters as step 4 (4_Kalman_Filter_LQG/
+%% Step 8: Kalman filter / predictor in a jam (open loop)
+% Same plant, noise and filters as step 4 (04_Kalman_Filter/
 % Test_Kalman_Filter.m), but from jam_start to jam_end the angle
 % measurement is jammed (jamming_mask.m in this folder) and each filter
-% only predicts: this is the model-based holdover of step 8. The script
+% only predicts: this is the model-based holdover of step 9. The script
 % shows how far each model's estimate drifts during the jam, whether the
 % filter's own sigma follows the real error, and how fast the filter
 % recovers once the measurement is back.
@@ -14,9 +14,9 @@
 % sine that moves ARX1 about +-2 deg, like the closed-loop reference.
 % The filter for each model uses Q = sigma_d^2*B*B' with the model's own
 % B and R = R_v, so only the model differs between the three filters.
-% Step 8 adds a baseline estimator (e.g. hold the last measurement) to
+% Step 9 adds a baseline estimator (e.g. hold the last measurement) to
 % this comparison; the closed loop in a jam is run with
-% 6_CL_validation_no_jamming/simulate_closed_loop.m.
+% 07_CL_validation_no_jamming/simulate_closed_loop.m.
 %
 % Results: printed table, kalman_jam_summary.csv and
 % figures/kalman_jam.pdf/png in this folder.
@@ -26,8 +26,8 @@ clear; clc; close all;
 %% Paths: works with any current folder (the repo is found from this file)
 root = repo_root();
 addpath(root); setup_paths();
-here = fullfile(root, '7_Jamming');
-mdir = fullfile(root, '1_ARX_identification');
+here = fullfile(root, '08_Jamming');
+mdir = fullfile(root, '01_ARX_identification');
 
 %% Settings
 names     = {'ARX1', 'ARX2', 'ARX3'};
@@ -99,7 +99,7 @@ writetable(T, fullfile(here, 'kalman_jam_summary.csv'));
 col = {[0.098 0.098 0.098], [0.145 0.490 0.878], [0.957 0.447 0.188]};   % ARX1-3 as in step 2
 ink = [0.15 0.15 0.15];  grey = [0.62 0.62 0.62];  jam_col = [0.93 0.93 0.93];
 fig_size = [7.16 2.6];   % inches, IEEE two-column width
-fig = figure('Name', 'Step 7: Kalman filter in a jam', 'Color', 'w', ...
+fig = figure('Name', 'Step 8: Kalman filter in a jam', 'Color', 'w', ...
     'WindowStyle', 'normal', 'Units', 'inches');
 fig.Position(3:4) = fig_size;
 light_theme(fig);
@@ -202,7 +202,7 @@ function light_theme(fig)
 end
 
 function root = repo_root()
-% Repo root: the folder that holds setup_paths.m and 1_ARX_identification/.
+% Repo root: the folder that holds setup_paths.m.
 % Looked for from this file's folder, then the file open in the editor,
 % then the current folder, so the script runs with any current folder
 % (Run button, Run Section or typed in the Command Window).
@@ -215,8 +215,7 @@ function root = repo_root()
     for i = 1:numel(starts)
         d = starts{i};
         for up = 0:2
-            if ~isempty(d) && isfile(fullfile(d, 'setup_paths.m')) ...
-                    && isfolder(fullfile(d, '1_ARX_identification'))
+            if ~isempty(d) && isfile(fullfile(d, 'setup_paths.m'))
                 root = d;
                 return
             end

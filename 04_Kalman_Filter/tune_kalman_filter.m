@@ -1,5 +1,5 @@
 function tune_kalman_filter
-% Lives in 4_Kalman_Filter_LQG/. Uses Kalman_Filter_Predictor.m in the same folder.
+% Lives in 04_Kalman_Filter/. Uses Kalman_Filter_Predictor.m in the same folder.
 % Nominal (no jamming) open-loop tuning on a common simulated plant.
 
 clc;
@@ -7,12 +7,12 @@ clc;
 %% 1. Paths and settings
 here = fileparts(mfilename('fullpath'));
 root = fileparts(here);
-modelDir = fullfile(root,'1_ARX_identification');
+modelDir = fullfile(root,'01_ARX_identification');
 modelNames = ["ARX1","ARX2","ARX3"];
 referenceName = "ARX1"; % Change only if a different reference is justified.
 assert(isfile(fullfile(here,'Kalman_Filter_Predictor.m')), ...
-    'Kalman_Filter_Predictor.m must be in 4_Kalman_Filter_LQG.');
-addpath(fullfile(root,'3_Parameter_estimation'));
+    'Kalman_Filter_Predictor.m must be in 04_Kalman_Filter.');
+addpath(fullfile(root,'03_Parameter_estimation'));
 addpath(here,'-begin');
 
 % Noise measured on the rig in step 3 (noise_settings.m). The simulated plant

@@ -9,9 +9,9 @@
 % changed. The .mat also records the amplitude and the zero level (meta).
 % Older runs are never overwritten.
 %
-% After "val" the models now in 1_ARX_identification/ are copied to
-% 1_ARX_identification/archive/amp<u_amp>/ (SOURCE.txt names their run), so
-% they stay next to the new ones. Then run 1_ARX_identification/Run_Bicopter_ARX_Models.mlx
+% After "val" the models now in 01_ARX_identification/ are copied to
+% 01_ARX_identification/archive/amp<u_amp>/ (SOURCE.txt names their run), so
+% they stay next to the new ones. Then run 01_ARX_identification/Run_Bicopter_ARX_Models.mlx
 % with data_source = "file": it takes the newest ID and VAL runs from here.
 %
 % Before the first run: deploy Bicopter_OpenLoop.slx (Task 2 in
@@ -41,8 +41,8 @@ spin_hold = 3;                % [s] per level in the spin-up check
 angle_warn = 40;              % [deg] warn above this (mechanical stop at about 45 deg)
 
 repo     = repo_root();
-data_dir = fullfile(repo, '0_Collect_IO_data');        % runs are saved here
-model_dir = fullfile(repo, '1_ARX_identification');    % models of the previous run are archived from here
+data_dir = fullfile(repo, '00_Collect_IO_data');        % runs are saved here
+model_dir = fullfile(repo, '01_ARX_identification');    % models of the previous run are archived from here
 
 assert(u_amp > 0 && u_amp <= 127, 'u_amp must be 1..127 (sent as int8).');
 assert(zero_level - u_amp >= 0 && 2*zero_level <= 255, ...
@@ -56,7 +56,7 @@ meta = struct('data_source',"hardware", 'IP',IPADRR, 'N',N, 'Ts',Ts, ...
     'simulink_model','C:\BICOPTER - TEK4090\Bicopter_Hardware_Experiments\Bicopter_OpenLoop.slx (deployed copy, outside the repo)', ...
     'battery','2 x INR18650H in series (2600 mAh, 3.6 V each): 7.2 V nominal, 8.4 V full', ...
     'ma_filter','10-tap moving average 0.1*ones(1,10) before logging; part of the identified plant', ...
-    'script','0_Collect_IO_data/Collect_IO_data.m');
+    'script','00_Collect_IO_data/Collect_IO_data.m');
 
 %% Input for this part
 switch run_part
@@ -109,7 +109,7 @@ switch run_part
             'If the Arduino does not answer, power-cycle the rig and wait for the IP.\n']);
     case "val"
         archive_models(model_dir, data_dir);
-        fprintf(['\nDone. Next: open 1_ARX_identification/Run_Bicopter_ARX_Models.mlx, keep ' ...
+        fprintf(['\nDone. Next: open 01_ARX_identification/Run_Bicopter_ARX_Models.mlx, keep ' ...
             'data_source = "file" and press Run.\nIt uses the newest ID and VAL runs in %s.\n'], data_dir);
 end
 
@@ -202,7 +202,7 @@ function spin_check(y_deg, n_hold, u_amp, zero_level)
 end
 
 function archive_models(model_dir, data_dir)
-% Copies the models now in 1_ARX_identification (ARX*.mat, ARX*.csv) to
+% Copies the models now in 01_ARX_identification (ARX*.mat, ARX*.csv) to
 % archive/amp<u_amp>/ before step 1 replaces them with models of the new
 % runs. Short folder names on purpose: Windows (and git) fail on paths
 % longer than 260 characters. SOURCE.txt in the folder names the ID run.
@@ -251,7 +251,7 @@ function archive_models(model_dir, data_dir)
 end
 
 function root = repo_root()
-% Repo root: the folder that holds setup_paths.m and 1_ARX_identification/.
+% Repo root: the folder that holds setup_paths.m.
 % Looked for from this file's folder, then the file open in the editor,
 % then the current folder, so the script runs with any current folder
 % (Run button, Run Section or typed in the Command Window).
@@ -264,8 +264,7 @@ function root = repo_root()
     for i = 1:numel(starts)
         d = starts{i};
         for up = 0:2
-            if ~isempty(d) && isfile(fullfile(d, 'setup_paths.m')) ...
-                    && isfolder(fullfile(d, '1_ARX_identification'))
+            if ~isempty(d) && isfile(fullfile(d, 'setup_paths.m'))
                 root = d;
                 return
             end

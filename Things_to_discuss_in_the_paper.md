@@ -6,8 +6,8 @@ saw, where the numbers come from, and what the paper should say.
 ## 1. What the model-quality ladder changes in the model
 
 *Added 19 Dec 2026, rewritten the same day for the +-15 runs. Source:
-`1_ARX_identification/ARX_ladder_summary.csv` (step 1),
-`2_ARX_quality_models/figures/ARX_ladder_levels.csv` and
+`01_ARX_identification/ARX_ladder_summary.csv` (step 1),
+`02_ARX_quality_models/figures/ARX_ladder_levels.csv` and
 `ARX_comparison_metrics.csv` (step 2).*
 
 **What we see.** We degrade the models by adding white noise to the measured
@@ -71,7 +71,7 @@ models (one seed each).
 ## 2. Most of the rig residual is model error, not disturbance
 
 *Added 19 Dec 2026, rewritten the same day for the +-15 runs. Source:
-`3_Parameter_estimation/step3_summary.csv`, the per-band table that
+`03_Parameter_estimation/step3_summary.csv`, the per-band table that
 `Estimate_noise_and_uncertainty.m` prints, and a cross-check in Python
 (an FIR model identified on the ID run, scored on the validation run).*
 
@@ -116,7 +116,7 @@ kept as a pessimistic case for a sensitivity check.
 ## 3. On the rig, 0.5 s without measurements loses everything the filter knew
 
 *Added 19 Dec 2026, rewritten the same day for the +-15 runs. Source:
-`3_Parameter_estimation/step3_kalman_check.csv`.*
+`03_Parameter_estimation/step3_kalman_check.csv`.*
 
 **What we see.** We ran the Kalman filter with ARX1 on the real validation
 run for 15 combinations of Q and R, then let it predict 50 steps (0.5 s)
@@ -148,7 +148,7 @@ ahead without measurements, as in a jam.
 ## 4. ARX2 is outside ARX1's statistical uncertainty in fit, not in gain
 
 *Added 19 Dec 2026, rewritten the same day for the +-15 runs. Source:
-`3_Parameter_estimation/ARX_samples.mat` and Fig. (b) of
+`03_Parameter_estimation/ARX_samples.mat` and Fig. (b) of
 `Estimate_noise_and_uncertainty.m`.*
 
 **What we see.** We drew 200 plants from each model's parameter covariance
@@ -178,3 +178,25 @@ are further from ARX1 than a repeated identification would be, so their
 holdover differences can be attributed to model quality. The samples are
 the natural input for step 9 (propagating model uncertainty to T_h), but
 they understate the real model error of ARX1 on the rig.
+
+## 5. Kalman filter Q and R: measured noise in simulation, rig scaling on hardware
+
+Decided 19 Dec. In every simulation the filters of ARX1-ARX3 use the noise
+measured in step 3, Q = sigma_d^2 B B' (each model's own B) and R = R_v
+(`noise_settings("sim")`, q = 1, R = 1). The simulated plant has exactly this
+noise, so ARX1's filter is the optimal, honest one (step 4: 0.84 deg error,
+95 % within 2 sigma, NIS 1.00) and only the model differs between the three
+filters.
+
+The tuned common setting (q = 0.3, R = 1 in `tune_kalman_filter`) is a
+sensitivity check, not the design: only the ratio q/R matters, ARX1 is best at
+ratio 1, ARX2/3 at 0.3 because their filters overestimate their own error
+(NIS 0.58 / 0.28). Picking 0.3 for everyone helps ARX2/3 by tuning against a
+truth (ARX1) that is not available on the rig.
+
+On the physical rig the filters use `noise_settings("rig")`: Q x 3 and R x 0.3,
+the scaling that gave NIS closest to 1 (0.87) on the real validation run
+(step 3). It is the same for every model. It says that on hardware the model
+error acts as extra process noise, so the filter must trust the measurement
+more. For the paper: report the simulation results with the measured noise and
+the hardware results with the rig scaling, and say why they differ.

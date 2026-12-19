@@ -2,16 +2,16 @@ function tune_lqr
 % Nominal LQR tuning in the actual LQG loop, with fixed Kalman filter.
 clc;
 here=fileparts(mfilename('fullpath')); root=fileparts(here);
-addpath(here,'-begin');
-assert(isfile(fullfile(here,'Kalman_Filter_Predictor.m')), 'Missing Kalman_Filter_Predictor.m');
-modelDir=fullfile(root,'1_ARX_identification');
+addpath(root); setup_paths(); addpath(here,'-begin');   % step folders: Kalman_Filter_Predictor is in 04_Kalman_Filter
+assert(exist('Kalman_Filter_Predictor','file')==2, 'Missing Kalman_Filter_Predictor.m (04_Kalman_Filter).');
+modelDir=fullfile(root,'01_ARX_identification');
 names=["ARX1";"ARX2";"ARX3"];
 Rvalues = [1e-6 3e-6 1e-5 3e-5 1e-4 3e-4 1e-3];   % R_LQR candidates, Q_LQR = C'C
 % Noise measured on the rig in step 3 (noise_settings.m): the plant gets an
 % input disturbance d ~ N(0,sigma_d^2), x(k+1) = A x + B (u + d), and sensor
 % noise v ~ N(0,R_v). Each model's Kalman filter knows these levels:
 % Q = sigma_d^2*B*B' with its own B, R = R_v. Only the model differs.
-addpath(fullfile(root,'3_Parameter_estimation'));
+addpath(fullfile(root,'03_Parameter_estimation'));
 NS = noise_settings();
 Tsim=20; amplitude=deg2rad(2); frequency=0.2;
 uMax=15; thetaMax=0.3; % input limit = the identified range (+-15 PWM, 19 Dec runs); angle limit [rad]
@@ -35,13 +35,14 @@ mkdir(out); mkdir(fullfile(out,'models'));
 for m=1:3
     f=char(names(m)+".mat"); copyfile(fullfile(modelDir,f),fullfile(out,'models',f));
 end
-copyfile([mfilename('fullpath') '.m'],out); copyfile(fullfile(here,'Kalman_Filter_Predictor.m'),out);
+copyfile([mfilename('fullpath') '.m'],out); copyfile(which('Kalman_Filter_Predictor'),out);
 sigma_d=NS.sigma_d; R_v=NS.R_v;
 settings=table(Ts,Tsim,amplitude,frequency,uMax,thetaMax,sigma_d,R_v);
 writetable(settings,fullfile(out,'experiment_settings.csv'));
 train=runSweep(Rvalues,trainSeeds,'sweep_timeseries.csv',exportAllTraces);
 writetable(train,fullfile(out,'all_trials.csv'));
 summary=summarize(train,Rvalues); writetable(summary,fullfile(out,'common_weight_summary.csv'));
+fprintf('\nSweep over R_lqr (training seeds, all three models). Selected: the smallest tracking RMSE with no saturation, no angle violation and no failure.\n'); disp(summary(:,{'R_lqr','MeanTrackingRMSE_deg','MeanRMSControl','MaxRequestedInput','SaturationSamples','AngleViolations','Failures'}));
 perModel=table();
 for m=1:3
     s=summarize(train(train.Model==names(m),:),Rvalues); s.Model=repmat(names(m),height(s),1);
@@ -78,7 +79,7 @@ for m=1:3
     fprintf(report,'| %s | %.6g | %.6g | %g | %g | %.6g | %g |\n',char(vs.Model(m)),vs.MeanTrackingRMSE_deg(m),vs.WorstRunRMSE_deg(m),vs.AngleViolations(m),vs.SaturationSamples(m),vs.MeanRMSControl(m),vs.Failures(m));
 end
 if any(vs.Failures>0 | vs.AngleViolations>0 | vs.SaturationSamples>0), fprintf(report,'\n**Validation failed constraints or numerical checks: do not finalize.**\n'); end
-fprintf(report,'\n## Limitations\n\nFinite simulations do not prove stability or holdover performance. ARX1 as plant favors its matching controller. Noise levels are measured on the rig (step 3) but modelled as white. The input limit +/-7 is the identification amplitude, not the actuator range. The reference prefilter targets constant references, not exact sinusoidal tracking. No jamming was used. R is optimal only within the tested grid and criterion.\n');
+fprintf(report,'\n## Limitations\n\nFinite simulations do not prove stability or holdover performance. ARX1 as plant favors its matching controller. Noise levels are measured on the rig (step 3) but modelled as white. The input limit +/-%.3g is the identification amplitude of the rig runs, not the actuator range. The reference prefilter targets constant references, not exact sinusoidal tracking. No jamming was used. R is optimal only within the tested grid and criterion.\n',uMax);
 disp(best); disp(vs); fprintf('Results: %s\n',out);
 
     function T=runSweep(weights,seeds,traceName,exportTrace)

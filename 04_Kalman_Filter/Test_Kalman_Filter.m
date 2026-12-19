@@ -11,8 +11,8 @@
 % ARX1 is also the plant, so its filter is the matched one: it should give
 % about 95 % and NIS 1. ARX2 and ARX3 show what the model error does.
 %
-% The same filters with the measurement jammed are tested in step 7:
-% 7_Jamming/Test_Kalman_Filter_Jam.m.
+% The same filters with the measurement jammed are tested in step 8:
+% 08_Jamming/Test_Kalman_Filter_Jam.m.
 %
 % Open loop: the input is known and the same for every model, a 0.2 Hz
 % sine that moves ARX1 about +-2 deg, like the closed-loop reference.
@@ -27,8 +27,8 @@ clear; clc; close all;
 %% Paths: works with any current folder (the repo is found from this file)
 root = repo_root();
 addpath(root); setup_paths();
-here = fullfile(root, '4_Kalman_Filter_LQG');
-mdir = fullfile(root, '1_ARX_identification');
+here = fullfile(root, '04_Kalman_Filter');
+mdir = fullfile(root, '01_ARX_identification');
 
 %% Settings
 names     = {'ARX1', 'ARX2', 'ARX3'};
@@ -204,7 +204,7 @@ function light_theme(fig)
 end
 
 function root = repo_root()
-% Repo root: the folder that holds setup_paths.m and 1_ARX_identification/.
+% Repo root: the folder that holds setup_paths.m.
 % Looked for from this file's folder, then the file open in the editor,
 % then the current folder, so the script runs with any current folder
 % (Run button, Run Section or typed in the Command Window).
@@ -217,8 +217,7 @@ function root = repo_root()
     for i = 1:numel(starts)
         d = starts{i};
         for up = 0:2
-            if ~isempty(d) && isfile(fullfile(d, 'setup_paths.m')) ...
-                    && isfolder(fullfile(d, '1_ARX_identification'))
+            if ~isempty(d) && isfile(fullfile(d, 'setup_paths.m'))
                 root = d;
                 return
             end

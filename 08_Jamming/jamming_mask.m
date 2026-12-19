@@ -9,7 +9,7 @@ function avail = jamming_mask(t, jam_start, jam_end)
 %
 %   Used by the open-loop filter test (Test_Kalman_Filter_Jam.m, this
 %   folder) and by the closed-loop simulation
-%   (6_CL_validation_no_jamming/simulate_closed_loop.m), so both jam the
+%   (07_CL_validation_no_jamming/simulate_closed_loop.m), so both jam the
 %   same way.
 
 if nargin < 3 || isempty(jam_end)

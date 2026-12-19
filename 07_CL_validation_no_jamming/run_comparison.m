@@ -382,11 +382,11 @@ end
 
 if run_jamming
 
-    results_dir = fullfile(root,'9_Holdover_time_uncertainty','results');
+    results_dir = fullfile(root,'10_Holdover_time_uncertainty','results');
 
 else
 
-    results_dir = fullfile(root,'6_CL_validation_no_jamming','results');
+    results_dir = fullfile(root,'07_CL_validation_no_jamming','results');
 
 end
 
@@ -419,7 +419,7 @@ save([filename '.mat'], ...
 
 %% Local functions
 function root = repo_root()
-% Repo root: the folder that holds setup_paths.m and 1_ARX_identification/.
+% Repo root: the folder that holds setup_paths.m.
 % Looked for from this file's folder, then the file open in the editor,
 % then the current folder, so the script runs with any current folder
 % (Run button, Run Section or typed in the Command Window).
@@ -432,8 +432,7 @@ function root = repo_root()
     for i = 1:numel(starts)
         d = starts{i};
         for up = 0:2
-            if ~isempty(d) && isfile(fullfile(d, 'setup_paths.m')) ...
-                    && isfolder(fullfile(d, '1_ARX_identification'))
+            if ~isempty(d) && isfile(fullfile(d, 'setup_paths.m'))
                 root = d;
                 return
             end

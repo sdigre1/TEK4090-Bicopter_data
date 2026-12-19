@@ -9,7 +9,7 @@ nx = size(A,1);
 
 Q_lqr = (C'*C);
 
-R_lqr = 1e-4;
+R_lqr = 1e-4;   % from tune_lqr.m (19 Dec, rig noise, run_261219_203415): smallest R with no saturation at |u| <= 15
 
 
 %% Calculate optimal LQR gain

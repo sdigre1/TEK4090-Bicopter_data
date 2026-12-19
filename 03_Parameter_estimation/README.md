@@ -1,7 +1,7 @@
 # Step 3: Parameter estimation (noise levels, Kalman filter Q and R, model uncertainty)
 
 Run `Estimate_noise_and_uncertainty.m` (any current folder). It reads ARX1-ARX3
-from `1_ARX_identification/` and the two rig runs from `0_Collect_IO_data/`,
+from `01_ARX_identification/` and the two rig runs from `00_Collect_IO_data/`,
 and writes everything into this folder.
 
 What it estimates, all from the rig data:
@@ -25,7 +25,7 @@ What it estimates, all from the rig data:
    leaves).
 3. **Model uncertainty.** 200 plants drawn from the parameter covariance of
    each of ARX1, ARX2 and ARX3, scored like the ladder (fit vs ARX1, DC gain
-   ratio). Step 9 can use them to propagate model uncertainty.
+   ratio). Step 10 can use them to propagate model uncertainty.
 
 Outputs:
 
@@ -41,7 +41,7 @@ Outputs:
 folder) instead of typing noise levels into a script. It reads
 `noise_parameters.mat` and gives `NS.sigma_d` (and `NS.sigma_d_upper`), `NS.R_v`, `NS.Q_kf(B)`
 (`sigma_d^2*B*B'` for a model's own `B`), `NS.R_kf`, and the rig scales
-`NS.Q_rig_scale`, `NS.R_rig_scale`. Steps 4-9 all take their noise from it.
+`NS.Q_rig_scale`, `NS.R_rig_scale`. Steps 4-10 all take their noise from it.
 
 Caveat: the ARX residuals are not white (the 10-tap moving average of the
 angle shows at lags 10 and 20), so the covariances and NIS are approximate.

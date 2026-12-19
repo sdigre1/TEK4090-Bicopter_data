@@ -8,7 +8,7 @@ voltage, then press Run once per part: `run_part = "spin"` (15 s spin-up
 check: does each motor still turn at PWM zero_level - u_amp?), then `"id"`,
 then `"val"`. Each run is saved here at once; the `.mat` records the amplitude
 and zero level in `meta`. After `"val"` the previous models are copied to
-`1_ARX_identification/archive/`, and step 1 (`data_source = "file"`) uses the
+`01_ARX_identification/archive/`, and step 1 (`data_source = "file"`) uses the
 newest ID and VAL runs.
 
 Rig: the model that is deployed is the copy in
@@ -26,7 +26,7 @@ do the ID and VAL runs back to back on the same charge.
 Both runs: Ts = 0.01 s, `Bicopter_OpenLoop.slx` deployed over WiFi, motor PWMs
 80+u and 80-u, RBS band 0-1.67 Hz. The logged angle is asin(acc/9.807) from the
 accelerometer, through the 10-tap moving average inside the Simulink model.
-Recorded with `1_ARX_identification/Run_Bicopter_ARX_Models.mlx`
+Recorded with `01_ARX_identification/Run_Bicopter_ARX_Models.mlx`
 (`data_source = "hardware"`). Zero level 80.
 
 CSV columns: `k` sample index, `t_s` time [s], `u` input [PWM counts around the

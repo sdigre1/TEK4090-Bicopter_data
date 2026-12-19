@@ -22,8 +22,8 @@ mpcobj.Weights.ManipulatedVariables = 0;
 mpcobj.Weights.ManipulatedVariablesRate = 0.3;
 
 % Input constraints
-mpcobj.MV.Min = -7; % -1 initially
-mpcobj.MV.Max = 7; % 1 initially
+mpcobj.MV.Min = -15; % identified range (+-15 PWM, 19 Dec runs); was -7
+mpcobj.MV.Max = 15;
 
 % Output constraints (temporary, radians)
 mpcobj.OV.Min = -0.3;

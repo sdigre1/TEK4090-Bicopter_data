@@ -1,6 +1,6 @@
-# Step 8: Model-based holdover and a baseline estimator
+# Step 9: Model-based holdover and a baseline estimator
 
-Model-based holdover: `4_Kalman_Filter_LQG/Kalman_Filter_Predictor.m`
+Model-based holdover: `04_Kalman_Filter/Kalman_Filter_Predictor.m`
 propagates the state and covariance without a correction while
 `measurement_available` is false.
 

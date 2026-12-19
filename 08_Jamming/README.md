@@ -1,7 +1,7 @@
-# Step 7: Jamming
+# Step 8: Jamming
 
 Jamming means the angle measurement is unavailable to the Kalman filter, which
-then runs prediction only (the model-based holdover of step 8).
+then runs prediction only (the model-based holdover of step 9).
 
 - `jamming_mask.m`: `avail = jamming_mask(t, jam_start, jam_end)` is false
   for `jam_start <= t < jam_end`. `jam_end = Inf` jams to the end of the run,
@@ -12,11 +12,11 @@ then runs prediction only (the model-based holdover of step 8).
   estimation error before, during (0.5, 1, 2, 4 s into the jam) and after the
   jam, and each filter's own sigma at the end of the jam. Writes
   `kalman_jam_summary.csv` and `figures/kalman_jam.pdf/png`. The same filters
-  without jamming are checked in step 4 (`4_Kalman_Filter_LQG/Test_Kalman_Filter.m`).
-- Closed loop: `6_CL_validation_no_jamming/simulate_closed_loop.m` uses
+  without jamming are checked in step 4 (`04_Kalman_Filter/Test_Kalman_Filter.m`).
+- Closed loop: `07_CL_validation_no_jamming/simulate_closed_loop.m` uses
   `jamming_mask(t, jam_start, Inf)`, so a jam lasts until the end of the run.
   Turn it on with `run_jamming = true` in `run_comparison.m` (`jam_start = 5` s).
 
-Next (step 8): add a baseline estimator (for example, hold the last valid
+Next (step 9): add a baseline estimator (for example, hold the last valid
 measurement) to `Test_Kalman_Filter_Jam.m` and to the closed loop, on the same
 plant, noise and jam schedule, so that only the estimator differs.

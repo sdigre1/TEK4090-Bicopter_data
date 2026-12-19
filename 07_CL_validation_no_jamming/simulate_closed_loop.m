@@ -10,7 +10,7 @@ rng(Seed);
 
 root = fileparts(fileparts(mfilename('fullpath')));   % repo root
 
-model = load(fullfile(root,'1_ARX_identification',[model_name '.mat']));
+model = load(fullfile(root,'01_ARX_identification',[model_name '.mat']));
 
 A = model.A;
 B = model.B;
@@ -23,7 +23,7 @@ nx = size(A,1);
 
 %% Load common reference plant
 
-plant = load(fullfile(root,'1_ARX_identification','ARX1.mat'));
+plant = load(fullfile(root,'01_ARX_identification','ARX1.mat'));
 
 A_plant = plant.A;
 B_plant = plant.B;
@@ -53,27 +53,31 @@ P = eye(nx);
 
 %% Kalman filter covariance matrices
 
-Q = 1e-4*eye(nx);
+% Measured rig noise (step 3, noise_settings.m), decided 19 Dec: the filter
+% uses Q = sigma_d^2*B*B' with this model's own B and R = R_v.
+NS = noise_settings();
 
-R = 3e-4;
+Q = NS.Q_kf(B);
+
+R = NS.R_kf;
 
 
 %% Reference plant and sensor noise
 
-Q_plant = 1e-5*eye(nx_plant);
+% Input disturbance d ~ N(0,sigma_d^2) on the plant, x(k+1) = A x + B (u + d),
+% and sensor noise v ~ N(0,R_v), as in tune_lqr and tune_mpc.
+sigma_d = NS.sigma_d;
 
-R_sensor = 1e-4;
-
-LQ = chol(Q_plant,'lower');
+R_sensor = NS.R_v;
 
 
 %% System constraints
 
 theta_max = 0.3;       % Maximum angle [rad]
 
-u_min = -7;
+u_min = -15;   % identified range (+-15 PWM, 19 Dec runs)
 
-u_max = 7;
+u_max = 15;
 
 
 %% Create controller
@@ -129,12 +133,12 @@ noise_enabled = true;
 
 if noise_enabled
 
-    w = LQ*randn(nx_plant,N);
+    d = sigma_d*randn(1,N);
     v = sqrt(R_sensor)*randn(1,N);
 
 else
 
-    w = zeros(nx_plant,N);
+    d = zeros(1,N);
     v = zeros(1,N);
 
 end
@@ -166,7 +170,7 @@ solver_iterations = nan(1,N);
 
 %% Define measurement jamming
 
-measurement_available(~jamming_mask(t, jam_start, Inf)) = false;   % 7_Jamming/jamming_mask.m
+measurement_available(~jamming_mask(t, jam_start, Inf)) = false;   % 08_Jamming/jamming_mask.m
 
 
 %% Closed-loop simulation
@@ -178,7 +182,7 @@ for k = 1:N
 
     if k > 1
 
-        x = A_plant*x + B_plant*u(k-1) + w(:,k);
+        x = A_plant*x + B_plant*(u(k-1) + d(k-1));
 
     end
 

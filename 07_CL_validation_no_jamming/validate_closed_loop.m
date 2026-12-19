@@ -11,7 +11,7 @@ addpath(repo_root());   % any current folder works (see repo_root at the end)
 
 root = setup_paths();
 
-results_dir = fullfile(root,'6_CL_validation_no_jamming','results');
+results_dir = fullfile(root,'07_CL_validation_no_jamming','results');
 
 Seed = 1;
 rng(Seed);
@@ -21,7 +21,7 @@ rng(Seed);
 
 model_name = 'ARX1'; % Change to ARX2 or ARX3 for each experiment
 
-model = load(fullfile(root,'1_ARX_identification',[model_name '.mat']));
+model = load(fullfile(root,'01_ARX_identification',[model_name '.mat']));
 
 A = model.A;
 B = model.B;
@@ -36,7 +36,7 @@ nx = size(A,1);
 
 % Keep ARX1 as the reference plant for all experiments
 
-plant = load(fullfile(root,'1_ARX_identification','ARX1.mat'));
+plant = load(fullfile(root,'01_ARX_identification','ARX1.mat'));
 
 A_plant = plant.A;
 B_plant = plant.B;
@@ -63,16 +63,17 @@ P = eye(nx);
 
 %% Kalman filter covariance matrices
 
-Q = 1e-4 * eye(nx);
-R = 3e-4;
+% Measured rig noise (step 3, noise_settings.m): Q = sigma_d^2*B*B' (own B), R = R_v
+NS = noise_settings();
+Q = NS.Q_kf(B);
+R = NS.R_kf;
 
 
 %% Reference plant and sensor noise
 
-Q_plant = 1e-5 * eye(nx_plant);
-R_sensor = 1e-4;
-
-LQ = chol(Q_plant,'lower');
+% Input disturbance d ~ N(0,sigma_d^2), x(k+1) = A x + B (u + d); sensor noise R_v
+sigma_d = NS.sigma_d;
+R_sensor = NS.R_v;
 
 
 %% Create MPC controller
@@ -124,9 +125,9 @@ for k = 1:N
     % Update true plant state with previous control input
     if k > 1
 
-        w = LQ*randn(nx_plant,1);
+        d = sigma_d*randn;
 
-        x = A_plant*x + B_plant*u(k-1) + w;
+        x = A_plant*x + B_plant*(u(k-1) + d);
 
     end
 
@@ -342,7 +343,7 @@ end
 
 %% Local functions
 function root = repo_root()
-% Repo root: the folder that holds setup_paths.m and 1_ARX_identification/.
+% Repo root: the folder that holds setup_paths.m.
 % Looked for from this file's folder, then the file open in the editor,
 % then the current folder, so the script runs with any current folder
 % (Run button, Run Section or typed in the Command Window).
@@ -355,8 +356,7 @@ function root = repo_root()
     for i = 1:numel(starts)
         d = starts{i};
         for up = 0:2
-            if ~isempty(d) && isfile(fullfile(d, 'setup_paths.m')) ...
-                    && isfolder(fullfile(d, '1_ARX_identification'))
+            if ~isempty(d) && isfile(fullfile(d, 'setup_paths.m'))
                 root = d;
                 return
             end

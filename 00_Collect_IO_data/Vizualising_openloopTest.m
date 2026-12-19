@@ -7,7 +7,7 @@
 
 clear; close all;
 
-dataDir = fullfile(repo_root(), '0_Collect_IO_data');   % folder holding the openloop_*.csv files (any current folder works)
+dataDir = fullfile(repo_root(), '00_Collect_IO_data');   % folder holding the openloop_*.csv files (any current folder works)
 files = dir(fullfile(dataDir, 'openloop_*.csv'));
 for i = 1:numel(files)
     fprintf('%d %s\n', i, files(i).name);
@@ -90,7 +90,7 @@ function fig = plot_io(path, opts)
 end
 
 function root = repo_root()
-% Repo root: the folder that holds setup_paths.m and 1_ARX_identification/.
+% Repo root: the folder that holds setup_paths.m.
 % Looked for from this file's folder, then the file open in the editor,
 % then the current folder, so the script runs with any current folder
 % (Run button, Run Section or typed in the Command Window).
@@ -103,8 +103,7 @@ function root = repo_root()
     for i = 1:numel(starts)
         d = starts{i};
         for up = 0:2
-            if ~isempty(d) && isfile(fullfile(d, 'setup_paths.m')) ...
-                    && isfolder(fullfile(d, '1_ARX_identification'))
+            if ~isempty(d) && isfile(fullfile(d, 'setup_paths.m'))
                 root = d;
                 return
             end

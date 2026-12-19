@@ -1,6 +1,6 @@
 %% Step 3: noise levels, Kalman filter Q and R, and model uncertainty
 % Everything here is estimated from the open-loop rig runs (step 0) and the
-% identified models (step 1), so that steps 4-9 do not rest on hand-picked
+% identified models (step 1), so that steps 4-10 do not rest on hand-picked
 % numbers and the paper can discuss how certain the results are.
 %
 % (1) Noise levels for the simulation. The residual on the validation run
@@ -29,11 +29,11 @@
 %     from each model's parameter covariance and scored like the ladder
 %     (fit vs ARX1 on the fresh input, DC gain ratio). ARX1's covariance is
 %     recomputed here by least squares (checked against ARX1); ARX2/ARX3 use
-%     the covariance stored with them in step 1 (rsample). Step 9 can use the
+%     the covariance stored with them in step 1 (rsample). Step 10 can use the
 %     samples to propagate model uncertainty.
 %
-% Reads:  1_ARX_identification/ARX1-3.mat, ARX_ladder.mat (optional, for Fig. b)
-%         0_Collect_IO_data/openloop_ID_*.mat and openloop_VAL_*.mat (the runs
+% Reads:  01_ARX_identification/ARX1-3.mat, ARX_ladder.mat (optional, for Fig. b)
+%         00_Collect_IO_data/openloop_ID_*.mat and openloop_VAL_*.mat (the runs
 %         ARX1 was identified and scored on)
 % Writes (this folder): noise_parameters.mat, ARX_samples.mat,
 %         step3_summary.csv, step3_kalman_check.csv,
@@ -46,9 +46,9 @@ clear; close all; clc;
 
 %% Settings
 root = repo_root();                       % any current folder works
-here = fullfile(root, '3_Parameter_estimation');
-mdir = fullfile(root, '1_ARX_identification');
-ddir = fullfile(root, '0_Collect_IO_data');
+here = fullfile(root, '03_Parameter_estimation');
+mdir = fullfile(root, '01_ARX_identification');
+ddir = fullfile(root, '00_Collect_IO_data');
 
 f_band    = 50/30;    % excited band edge [Hz]: below = angle motion, above = measurement noise
 f_dist    = [0.05 0.3];   % band for sigma_d [Hz]: here u explains almost none of v (coherence at the noise floor)
@@ -454,7 +454,7 @@ function light_theme(fig)
 end
 
 function root = repo_root()
-% Repo root: the folder that holds setup_paths.m and 1_ARX_identification/.
+% Repo root: the folder that holds setup_paths.m.
 % Looked for from this file's folder, then the file open in the editor,
 % then the current folder, so the script runs with any current folder.
     starts = {fileparts(mfilename('fullpath'))};
@@ -466,8 +466,7 @@ function root = repo_root()
     for i = 1:numel(starts)
         d = starts{i};
         for up = 0:2
-            if ~isempty(d) && isfile(fullfile(d, 'setup_paths.m')) ...
-                    && isfolder(fullfile(d, '1_ARX_identification'))
+            if ~isempty(d) && isfile(fullfile(d, 'setup_paths.m'))
                 root = d;
                 return
             end
