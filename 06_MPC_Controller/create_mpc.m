@@ -19,7 +19,7 @@ mpcobj = mpc(sys, Ts, Np, Nc);
 % Cost function weights
 mpcobj.Weights.OutputVariables = 5;
 mpcobj.Weights.ManipulatedVariables = 0;
-mpcobj.Weights.ManipulatedVariablesRate = 0.3;
+mpcobj.Weights.ManipulatedVariablesRate = 0.1;   % from tune_mpc.m (19 Dec, rig noise, run_261219_222512): best tracking with no input-bound contact
 
 % Input constraints
 mpcobj.MV.Min = -15; % identified range (+-15 PWM, 19 Dec runs); was -7
