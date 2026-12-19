@@ -21,3 +21,6 @@ __pycache__/
 # MATLAB run output: raw tuning runs and synthetic dry runs
 run_*/
 dryrun/
+
+# Full closed-loop simulations (~100 MB, over GitHub's limit); summaries are committed
+*_full.mat

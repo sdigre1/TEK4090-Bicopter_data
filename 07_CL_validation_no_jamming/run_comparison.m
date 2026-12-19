@@ -409,12 +409,22 @@ else
 
 end
 
-%writetable(results,[filename '.csv']);
+% The full simulations of every run are ~100 MB, over GitHub's 100 MB file
+% limit. The committed file keeps the tables and the first seed's runs (for
+% the plots); all runs go to <name>_full.mat, which .gitignore leaves out.
+writetable(results,[filename '_runs.csv']);
+simulations_first_seed = simulations(:,:,1);
 
 save([filename '.mat'], ...
-    'results','simulations', ...
+    'results','performance_summary','constraint_summary', ...
+    'simulations_first_seed', ...
     'models','controllers','seeds', ...
     'run_jamming','jam_start');
+
+save_full = true;   % false skips the big file
+if save_full
+    save([filename '_full.mat'], 'simulations', 'models','controllers','seeds', '-v7.3');
+end
 
 
 %% Local functions
