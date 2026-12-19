@@ -10,6 +10,9 @@
 %   Fig. 6  The quality ladder from ARX_ladder.mat: fit vs ARX1 and DC gain
 %           against the added noise (every level x seed), and step
 %           responses of the representative models of several levels
+%   Fig. 7  The same models in the s-plane (s = ln(z)/Ts): poles and zeros
+%           near the origin, and each step response with its best
+%           second-order-plus-dead-time fit (wn, zeta, Td)
 % ARX2 and ARX3 were identified for 10 noise seeds each (ARX2_ensemble.mat,
 % ARX3_ensemble.mat). The saved model is drawn as a line and the spread over
 % the seeds as a shaded band (min-max by default, see "band" below).
@@ -18,7 +21,8 @@
 %              ARX3_ensemble.mat, ARX_ladder.mat (../1_ARX_identification/, written by step 1)
 %              and the validation run openloop_VAL_*.mat (../0_Collect_IO_data/).
 % Writes only: figures/ in this folder (PDF + PNG of every figure,
-%              ARX_comparison_metrics.csv and ARX_ladder_levels.csv).
+%              ARX_comparison_metrics.csv, ARX_ladder_levels.csv,
+%              ARX_splane.csv and ARX_splane_roots.csv).
 %              No other file is changed.
 %
 % The validation run is lined up exactly as in Run_Bicopter_ARX_Models
@@ -514,6 +518,123 @@ else
     save_fig(fig6, out_dir, 'ARX_ladder', save_figs, png_dpi);
 end
 
+%% Fig. 7: the same models in the s-plane (to compare with continuous-time theory)
+% The models stay discrete by design (Ts = 0.01 s); this only translates
+% them. Every pole and zero z maps to s = ln(z)/Ts, so z = e^(s*Ts):
+% inside the unit circle <-> left half-plane, the unit circle <-> the
+% imaginary axis, z = 1 <-> s = 0. Roots on the negative real axis map to
+% Im s = pi/Ts (the Nyquist frequency, 50 Hz) and have no low-order
+% continuous counterpart.
+% (a) poles and zeros of ARX1-3 inside s_win, right half-plane shaded
+%     (a pole there would be unstable, a zero there is non-minimum phase).
+% (b) each model's step response and the second-order model with dead time
+%     K*wn^2*exp(-Td*s) / (s^2 + 2*zeta*wn*s + wn^2), same DC gain K, that
+%     fits it best (least squares on the step response, fminsearch).
+%     zeta > 1 means two real poles: then it is first order plus dead time.
+% Writes ARX_splane.csv (one row per model) and ARX_splane_roots.csv
+% (every pole and zero in both planes).
+s_win = [-45 25 -65 65];          % axis limits of (a) [rad/s]: Re min, Re max, Im min, Im max
+nmod = numel(names);
+[z_dom_re, z_dom_im, s_dom_re, s_dom_im, wn_dom_rad_s, f_dom_Hz, zeta_dom, tau_dom_s, ...
+    z_rhp, s_rhp_rad_s, f_rhp_Hz, n_zeros_rhp, K_deg_per_pwm, ...
+    so2_wn_rad_s, so2_f_n_Hz, so2_zeta, so2_Td_s, so2_fit_pct] = deal(zeros(nmod, 1));
+SP = struct();
+Rc = cell(2*nmod, 1);
+for i = 1:nmod
+    nm = names{i};
+    p  = Rep.(nm).poles(:);  z = Rep.(nm).zeros(:);
+    sp = log(complex(p)) / Ts;
+    sz = log(complex(z)) / Ts;
+    [~, kd] = max(abs(p));                      % slowest pole (largest |z|)
+    zd = complex(real(p(kd)), abs(imag(p(kd))));
+    sd = log(zd) / Ts;
+    zr = real(z(abs(imag(z)) < 1e-9 & real(z) > 1));   % real zeros right of z = 1
+    if isempty(zr), zr = NaN; else, zr = min(zr); end  % the one closest to z = 1 matters most
+    K  = Rep.(nm).dc;                           % DC gain [rad/PWM]
+    [wn, zeta, Td, fit2] = so2_fit(Rep.(nm).step / u_step, K, Ts, abs(sd), -real(sd) / abs(sd));
+    SP.(nm) = struct('sp', sp, 'sz', sz, 'K', K, 'wn', wn, 'zeta', zeta, 'Td', Td);
+
+    z_dom_re(i) = real(zd);  z_dom_im(i) = imag(zd);
+    s_dom_re(i) = real(sd);  s_dom_im(i) = imag(sd);
+    wn_dom_rad_s(i) = abs(sd);  f_dom_Hz(i) = abs(sd) / (2*pi);
+    zeta_dom(i) = -real(sd) / abs(sd);  tau_dom_s(i) = -1 / real(sd);
+    z_rhp(i) = zr;  s_rhp_rad_s(i) = log(zr) / Ts;  f_rhp_Hz(i) = s_rhp_rad_s(i) / (2*pi);
+    n_zeros_rhp(i) = nnz(real(sz) > 0);
+    K_deg_per_pwm(i) = K * to_deg;
+    so2_wn_rad_s(i) = wn;  so2_f_n_Hz(i) = wn / (2*pi);  so2_zeta(i) = zeta;
+    so2_Td_s(i) = Td;  so2_fit_pct(i) = fit2;
+
+    kinds = ["pole" "zero"];  rr = {p, z};  ss = {sp, sz};
+    for j = 1:2
+        nr = numel(rr{j});
+        Rc{2*(i-1)+j} = table(repmat(string(nm), nr, 1), repmat(kinds(j), nr, 1), ...
+            real(rr{j}), imag(rr{j}), abs(rr{j}), real(ss{j}), imag(ss{j}), ...
+            abs(ss{j}), abs(ss{j}) / (2*pi), -real(ss{j}) ./ abs(ss{j}), ...
+            'VariableNames', {'model', 'kind', 'z_re', 'z_im', 'z_abs', 's_re_rad_s', ...
+            's_im_rad_s', 'wn_rad_s', 'f_n_Hz', 'zeta'});
+    end
+end
+T7 = table(string(names).', K_deg_per_pwm, z_dom_re, z_dom_im, s_dom_re, s_dom_im, ...
+    wn_dom_rad_s, f_dom_Hz, zeta_dom, tau_dom_s, z_rhp, s_rhp_rad_s, f_rhp_Hz, n_zeros_rhp, ...
+    so2_wn_rad_s, so2_f_n_Hz, so2_zeta, so2_Td_s, so2_fit_pct, 'VariableNames', ...
+    {'model', 'K_deg_per_pwm', 'z_dom_re', 'z_dom_im', 's_dom_re', 's_dom_im', ...
+    'wn_dom_rad_s', 'f_dom_Hz', 'zeta_dom', 'tau_dom_s', 'z_rhp', 's_rhp_rad_s', 'f_rhp_Hz', ...
+    'n_zeros_rhp', 'so2_wn_rad_s', 'so2_f_n_Hz', 'so2_zeta', 'so2_Td_s', 'so2_fit_pct'});
+R7 = sortrows(vertcat(Rc{:}), {'model', 'kind', 'wn_rad_s'});
+fprintf('\nThe models in the s-plane (s = ln(z)/Ts); so2_* = best second-order model with dead time:\n');
+disp(T7);
+if save_figs
+    if ~isfolder(out_dir), mkdir(out_dir); end
+    writetable(T7, fullfile(out_dir, 'ARX_splane.csv'));
+    writetable(R7, fullfile(out_dir, 'ARX_splane_roots.csv'));
+end
+
+fig7 = new_fig('ARX models in the s-plane', col2, 2.75);
+tl = tiledlayout(fig7, 1, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
+
+% (a) poles and zeros near the origin
+ax = nexttile(tl);  hold(ax, 'on');
+patch(ax, [0 s_win(2) s_win(2) 0], s_win([3 3 4 4]), C.exc, 'EdgeColor', 'none');
+xline(ax, 0, '-', 'Color', [0.55 0.55 0.55], 'LineWidth', 0.5);
+yline(ax, 0, ':', 'Color', [0.7 0.7 0.7]);
+inwin = @(s) real(s) >= s_win(1) & real(s) <= s_win(2) & imag(s) >= s_win(3) & imag(s) <= s_win(4);
+n_off = zeros(1, nmod);
+for i = 1:nmod
+    nm = names{i};
+    plot(ax, real(SP.(nm).sp), imag(SP.(nm).sp), 'x', 'Color', C.(nm), 'MarkerSize', 6, 'LineWidth', 1);
+    plot(ax, real(SP.(nm).sz), imag(SP.(nm).sz), 'o', 'Color', C.(nm), 'MarkerSize', 4.5, 'LineWidth', 0.8);
+    n_off(i) = nnz(~inwin(SP.(nm).sp)) + nnz(~inwin(SP.(nm).sz));
+end
+axis(ax, s_win);
+xlabel(ax, 'Re s [rad/s]');  ylabel(ax, 'Im s [rad/s]');
+title(ax, '(a) Poles and zeros, s = ln(z)/T_s', 'FontWeight', 'normal');
+text(ax, 0.03, 0.96, '\times pole   \circ zero', 'Units', 'normalized', 'VerticalAlignment', 'top');
+text(ax, 0.97, 0.96, {'right half-plane:', 'poles unstable,', 'zeros non-minimum phase'}, ...
+    'Units', 'normalized', 'HorizontalAlignment', 'right', 'VerticalAlignment', 'top');
+text(ax, 0.03, 0.04, sprintf('Off the plot (%s): %d / %d / %d', strjoin(names, ' / '), n_off), ...
+    'Units', 'normalized', 'VerticalAlignment', 'bottom');
+
+% (b) step responses and their second-order fits
+ax = nexttile(tl);  hold(ax, 'on');
+yline(ax, 0, '-', 'Color', [0.6 0.6 0.6], 'LineWidth', 0.5);
+h7 = gobjects(1, 2*nmod);  l7 = cell(1, 2*nmod);
+for i = 1:nmod
+    nm = names{i};  S = SP.(nm);
+    h7(2*i-1) = plot(ax, t_st, Rep.(nm).step * to_deg, LS.(nm), 'Color', C.(nm), 'LineWidth', lw);
+    y2 = so2_step(S.K, S.wn, S.zeta, S.Td, Ts, n_st) * u_step * to_deg;
+    h7(2*i) = plot(ax, t_st, y2, ':', 'Color', C.(nm), 'LineWidth', lw + 0.4);
+    l7{2*i-1} = nm;
+    l7{2*i}   = sprintf('fit: \\omega_n = %.1f, \\zeta = %.2f, T_d = %.2f s', S.wn, S.zeta, S.Td);
+end
+xlim(ax, [0 t_step]);
+xlabel(ax, 'Time [s]');
+ylabel(ax, sprintf('\\theta [deg], step u = +%g PWM', u_step));
+title(ax, '(b) Step response and second-order fit (\omega_n in rad/s)', 'FontWeight', 'normal');
+lg = legend(ax, h7, l7, 'NumColumns', nmod, 'Box', 'off');   % fills column by column: model above its fit
+lg.Layout.Tile = 'south';
+style_fig(fig7, font, fs);
+save_fig(fig7, out_dir, 'ARX_splane', save_figs, png_dpi);
+
 %% Local functions
 function S = model_responses(a, b, Ts, z_val, u_ref, y1_val, y1_ref, n_st, u_step, w, ph_ref)
     % Every quantity the figures need, for one ARX model A(q) y = B(q) u.
@@ -735,6 +856,34 @@ end
 function f = first_fit(f)
     if iscell(f), f = f{1}; end
     f = double(f(1));
+end
+
+function [wn, zeta, Td, fit] = so2_fit(y, K, Ts, wn0, zeta0)
+    % Second-order model with dead time, K*wn^2*exp(-Td*s)/(s^2 + 2*zeta*wn*s + wn^2),
+    % fitted to the unit step response y by least squares (fminsearch).
+    % Searched as log(wn), log(zeta) and |Td|, so all three stay positive.
+    y = y(:);  n = numel(y);
+    cost = @(q) sum((y - so2_step(K, exp(q(1)), exp(q(2)), abs(q(3)), Ts, n)).^2);
+    opt = optimset('TolX', 1e-8, 'TolFun', 1e-14, 'MaxFunEvals', 4e4, 'MaxIter', 2e4, 'Display', 'off');
+    q = fminsearch(cost, [log(wn0) log(max(zeta0, 0.05)) 0.05], opt);
+    wn = exp(q(1));  zeta = exp(q(2));  Td = abs(q(3));
+    fit = nrmse_fit(so2_step(K, wn, zeta, Td, Ts, n), y);
+end
+
+function y = so2_step(K, wn, zeta, Td, Ts, n)
+    % Unit step response of K*wn^2*exp(-Td*s)/(s^2 + 2*zeta*wn*s + wn^2) at
+    % t = (0:n-1)*Ts. Exact at the samples (zero-order hold is exact for a
+    % step); the dead time by linear interpolation.
+    Ac = [0 1; -wn^2 -2*zeta*wn];  Bc = [0; K*wn^2];
+    E  = expm([Ac Bc; zeros(1, 3)] * Ts);
+    Ad = E(1:2, 1:2);  Bd = E(1:2, 3);
+    x  = zeros(2, 1);  y0 = zeros(n, 1);
+    for k = 1:n
+        y0(k) = x(1);
+        x = Ad*x + Bd;
+    end
+    t = (0:n-1).' * Ts;
+    y = interp1(t, y0, t - Td, 'linear', 0);
 end
 
 function f = nrmse_fit(y_hat, y_ref)

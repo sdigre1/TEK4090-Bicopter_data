@@ -68,103 +68,113 @@ models (one seed each).
   physical measurement noise. Its level (0.25-3 x std(y)) should not be
   compared with the sensor noise.
 
-## 2. The rig's noise, and how far today's simulation is from it
+## 2. Most of the rig residual is model error, not disturbance
 
-*Added 19 Dec 2026. Source: `3_Parameter_estimation/step3_summary.csv` and
-Fig. (a) of `3_Parameter_estimation/Estimate_noise_and_uncertainty.m`.*
-
-*These numbers are from the +-7 runs and will be updated once step 3 has
-been rerun on the +-15 data.*
+*Added 19 Dec 2026, rewritten the same day for the +-15 runs. Source:
+`3_Parameter_estimation/step3_summary.csv`, the per-band table that
+`Estimate_noise_and_uncertainty.m` prints, and a cross-check in Python
+(an FIR model identified on the ID run, scored on the validation run).*
 
 **What we see.** On the validation run, the part of the measured angle that
-ARX1 does not explain (y minus the ARX1 simulation) has a std of 2.30 deg.
-We split it at the edge of the excited band (1.67 Hz):
+ARX1 does not explain (y minus the ARX1 simulation) has a std of 5.0 deg:
+4.6 deg below the edge of the excited band (1.67 Hz) and 2.0 deg above it.
+With the +-7 runs it was 2.3, 1.6 and 1.6 deg. But most of the new part is
+not disturbance:
 
-| Std of the disturbance [deg] | total | below 1.67 Hz | above 1.67 Hz |
-|---|---|---|---|
-| Rig, validation run | 2.30 | 1.64 | 1.61 |
-| Noise model from data (below) | 2.33 | 1.37 | 1.89 |
-| Today's closed-loop simulation | 2.55 | 2.21 | 1.27 |
+| Band [Hz] | 0.05-0.3 | 0.3-0.7 | 0.7-1.2 | 1.2-1.67 |
+|---|---|---|---|---|
+| Coherence between u and the residual | 0.15 | 0.57 | 0.67 | 0.55 |
+| Input noise that would explain it [PWM] | 15 | 32 | 43 | 45 |
 
-- Below 1.67 Hz the arm really moves (air, motors, cable). We model it as a
-  white disturbance on the input, sigma_d = 16.7 PWM, so Q = sigma_d^2 B B'.
-  This is more than twice the +-7 PWM test signal, which is why the
-  experiment has a low signal-to-noise ratio (u-y coherence 0.5-0.66).
-- Above 1.67 Hz it is mostly accelerometer vibration: measurement noise
-  R_v = 8.2e-4 rad^2 (1.64 deg std).
-- sigma_d depends on how the slowest wander (below about 0.1 Hz, periods
-  longer than 10 s) is counted: 16.7 PWM with it, about 13 PWM without. We
-  keep it, because a jammed loop cannot correct slow drift.
-- Today's simulation (w ~ N(0, 1e-5 I16), v variance 1e-4) has the wrong
-  mix: too much slow angle motion and too little sensor noise. This is a
-  likely reason why the simulated closed loop looked noisy.
+- A coherence of about 0.15 is the floor for unrelated signals here (6
+  averaged segments). Below 0.3 Hz the residual is not driven by u: it is
+  real disturbance, and its level (15 PWM) matches the +-7 runs (16.7 PWM).
+- In the excited band more than half of the residual follows u. Two causes:
+  ARX1's own model error (an FIR model identified on the ID run predicts the
+  validation run with 70 % fit, ARX1 with 62 %; the two differ by 2.3 deg
+  std) and the arm's nonlinearity at large swings (the residual's mean moves
+  from -2.5 deg at negative angles to +1.7 deg at 20-30 deg).
+- Both grow with the input amplitude, which is why the residual doubled from
+  +-7 to +-15 while the disturbance stayed at about 15 PWM.
+- Measurement noise above 1.67 Hz: R_v = 1.2e-3 rad^2 (2.0 deg std), up
+  from 1.6 deg at +-7. More vibration at zero level 90.
 
-**What the paper should say.** The noise levels in the simulation come
-from the rig (sigma_d, R_v), not from tuning. The measurement noise is not
-white: the 10-tap moving average puts zeros at 10, 20, 30 and 40 Hz and
-leaves the residual correlated at lags 10 and 20. The Kalman filter assumes
-white noise, so this is a stated simplification.
+**What we use.** Step 3 now takes sigma_d from 0.05-0.3 Hz (about 15 PWM).
+Counting all of the residual as disturbance gives sigma_d_upper = 31.7 PWM,
+kept as a pessimistic case for a sensitivity check.
 
-## 3. After 0.5 s without measurements, every filter is equally lost
+**What the paper should say.**
+- In the simulation ARX1 is the plant, so it has no model error. The noise
+  is only the disturbance and the sensor noise measured on the rig.
+- On the real rig, ARX1's own model error and the nonlinearity come on top.
+  A jam on the hardware will therefore drift faster than the simulation
+  predicts. Say this when comparing simulated and hardware holdover times.
+- The measurement noise is coloured by the 10-tap moving average (zeros at
+  10, 20, 30 and 40 Hz; residual correlated at lags 10 and 20). The Kalman
+  filter assumes white noise: a stated simplification.
 
-*Added 19 Dec 2026. Source: `3_Parameter_estimation/step3_kalman_check.csv`.*
+## 3. On the rig, 0.5 s without measurements loses everything the filter knew
 
-*These numbers are from the +-7 runs and will be updated once step 3 has
-been rerun on the +-15 data.*
+*Added 19 Dec 2026, rewritten the same day for the +-15 runs. Source:
+`3_Parameter_estimation/step3_kalman_check.csv`.*
 
 **What we see.** We ran the Kalman filter with ARX1 on the real validation
-run for 15 combinations of Q and R, and with the filter used in the code
-today (Q = 1e-4 I, R = 3e-4). Then we let it predict 50 steps (0.5 s)
-ahead without measurements, the same thing it must do in a jam.
+run for 15 combinations of Q and R, then let it predict 50 steps (0.5 s)
+ahead without measurements, as in a jam.
 
-- The 0.5 s prediction error is 2.10-2.15 deg for every Q and R, and 2.12
-  deg for today's filter. Taking out the measurement noise (1.64 deg)
-  leaves about 1.3 deg of real angle error after 0.5 s.
-- With Q and R straight from the data the filter is too cautious (NIS 0.51,
-  should be 1). Q x 1 and R x 0.3 gives NIS 1.03. Today's filter has NIS
-  0.13: it believes its predictions are about 3 times worse than they are.
-- Only the ratio Q/R sets the Kalman gain. Rows with the same ratio give
-  the same innovations.
+- The 0.5 s prediction error is 5.0 deg for every Q and R, the same as the
+  full simulation error of ARX1 (5.0 deg). After 0.5 s the filter's
+  estimate is no better than running ARX1 on u from the start. With the +-7
+  runs it was 2.1 deg against 2.3 deg.
+- The reason is point 2: the residual is mostly ARX1's model error in the
+  0.3-1.67 Hz band, which changes within a fraction of a second, so a
+  correct state estimate at the start of a jam does not help for long.
+- NIS (should be 1): with sigma_d = 31.7 PWM the filter is too cautious
+  (NIS 0.38 at data Q and R); NIS is about 1 at Q x 0.1, that is at an
+  effective sigma_d of about 10 PWM. This agrees with the disturbance-only
+  value of about 15 PWM in point 2. Today's filter (Q = 1e-4 I, R = 3e-4)
+  has NIS 0.17.
 
-**What the paper should say.** During a jam, the estimate drifts mostly
-because of the disturbance, which no model can predict, and the filter
-tuning hardly matters. Holdover is therefore limited by the disturbance
-even for a perfect model. To answer RQ2 cleanly, the effect of model error
-should be separated from this floor, for example by also running each
-model with the plant disturbance switched off during the jam (same seeds).
+**What the paper should say.**
+- On the hardware, holdover is limited by ARX1's model error after a few
+  tenths of a second, whatever the filter tuning. In the simulation it is
+  limited by the disturbance only, which is a much softer limit. The two
+  must not be compared without saying this.
+- To answer RQ2 cleanly in simulation, the effect of the model (ARX1 vs
+  ARX2/3 in the controller) should be separated from the disturbance floor,
+  for example by also running each model with the plant disturbance
+  switched off during the jam (same seeds).
 
-## 4. ARX2 is at the edge of ARX1's own uncertainty
+## 4. ARX2 is outside ARX1's statistical uncertainty in fit, not in gain
 
-*Added 19 Dec 2026. Source: `3_Parameter_estimation/ARX_samples.mat` and
-Fig. (b) of `Estimate_noise_and_uncertainty.m`.*
-
-*These numbers are from the +-7 runs and will be updated once step 3 has
-been rerun on the +-15 data.*
+*Added 19 Dec 2026, rewritten the same day for the +-15 runs. Source:
+`3_Parameter_estimation/ARX_samples.mat` and Fig. (b) of
+`Estimate_noise_and_uncertainty.m`.*
 
 **What we see.** We drew 200 plants from each model's parameter covariance
 (least squares) and scored them like the ladder (fit vs ARX1 on a fresh
-input, DC-gain ratio). 95 % ranges:
+input, DC-gain ratio). All 600 plants are stable. Median [95 % range]:
 
-| Model | Fit vs ARX1 [%], median [2.5, 97.5] | DC ratio, median [2.5, 97.5] |
+| Model | Fit vs ARX1 [%] | DC ratio |
 |---|---|---|
-| ARX1 | 88.0 [71.7, 96.9] | 1.00 [0.75, 1.38] |
-| ARX2 | 68.7 [54.3, 81.1] | 0.67 [0.48, 0.98] |
-| ARX3 | 48.6 [34.0, 62.3] | 0.46 [0.28, 0.70] |
+| ARX1 | 92.2 [84.2, 98.1] | 1.00 [0.85, 1.18] |
+| ARX2 | 67.4 [57.9, 73.1] | 1.05 [0.76, 1.40] |
+| ARX3 | 48.8 [35.2, 61.1] | 0.62 [0.40, 0.93] |
 
-All 600 plants are stable.
+- ARX2's whole fit range lies below ARX1's (73 % against 84 %). With the
+  +-7 runs ARX2 was at the edge of ARX1's range. Its gain, however, is well
+  inside ARX1's range: ARX2 differs from ARX1 in the shape of the response
+  (point 1), not in gain.
+- ARX3 is outside ARX1's range in fit. Its gain range only just touches
+  ARX1's (upper end 0.93, ARX1's lower end 0.85).
+- The covariance only describes the random error of the least-squares fit.
+  It misses ARX1's structural error (point 2: an FIR model does about 8
+  points better on the validation run). The residuals are also not white (11 of
+  30 lags outside the 95 % band, -0.28 at lag 20), so the covariance is
+  probably too small.
 
-- ARX2 (fit 70.8 %) sits at the lower edge of ARX1's own range. Ladder
-  levels up to about 1 x std(y) of added noise (fit above about 72 %) are
-  as different from ARX1 as another identification run on the same rig
-  could have been. ARX3 is clearly outside.
-- ARX1's cloud also holds plants with a larger gain than ARX1 (DC ratio up
-  to 1.38). The ladder never has those (see point 1).
-- The residuals of ARX1 are not white (7 of 30 lags outside the 95 % band,
-  -0.29 at lag 20, the MA filter again). The least-squares covariance is
-  then only approximate and probably too small.
-
-**What the paper should say.** Report the holdover times of the models
-against this spread: differences between models that lie inside ARX1's own
-uncertainty should not be called an effect of model quality. The samples
-are the natural input for step 9 (propagating model uncertainty to T_h),
-and they also cover the over-estimated gains that the ladder misses.
+**What the paper should say.** Ladder levels with a fit below about 84 %
+are further from ARX1 than a repeated identification would be, so their
+holdover differences can be attributed to model quality. The samples are
+the natural input for step 9 (propagating model uncertainty to T_h), but
+they understate the real model error of ARX1 on the rig.

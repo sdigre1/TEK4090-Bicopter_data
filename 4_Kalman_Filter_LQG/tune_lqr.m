@@ -14,7 +14,7 @@ Rvalues = [1e-6 3e-6 1e-5 3e-5 1e-4 3e-4 1e-3];   % R_LQR candidates, Q_LQR = C'
 addpath(fullfile(root,'3_Parameter_estimation'));
 NS = noise_settings();
 Tsim=20; amplitude=deg2rad(2); frequency=0.2;
-uMax=7; thetaMax=0.3; % Verify against current MPC and hardware limits
+uMax=15; thetaMax=0.3; % input limit = the identified range (+-15 PWM, 19 Dec runs); angle limit [rad]
 trainSeeds = [1:10, 101:110];
 valSeeds = 201:230;
 exportAllTraces=false;   % 7 weights x 60 runs: the sweep traces would be ~100 MB. Validation traces are always written.

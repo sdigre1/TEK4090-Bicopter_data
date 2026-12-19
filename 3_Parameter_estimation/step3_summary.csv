@@ -3,15 +3,16 @@ quantity,value,unit
 "rig disturbance std, total",5.01955253730516,deg
 "rig disturbance std, below band edge",4.62325956134538,deg
 "rig disturbance std, above band edge",1.95483469971125,deg
-"sigma_d (input-equivalent disturbance)",31.6901323805817,PWM
+"sigma_d (input-equivalent disturbance)",14.8631979326757,PWM
+"sigma_d upper bound (all of v below band edge)",31.6901323805817,PWM
 "R_v (measurement noise variance)",0.00120419846958123,rad^2
-"noise model check: simulated std, total",5.02234107105566,deg
+"noise model check: simulated std, total",2.93990792769163,deg
 "today's simulation: std, total",4.56183941419787,deg
 "today's simulation: std, below band edge",4.31544110165112,deg
 "today's simulation: std, above band edge",1.47896820084453,deg
-"Kalman filter: Q scale with NIS closest to 1",0.1,-
-"Kalman filter: R scale with NIS closest to 1",1,-
-"Kalman filter, data Q and R: NIS on the real run",0.37917384817468,-
+"Kalman filter: Q scale with NIS closest to 1",3,-
+"Kalman filter: R scale with NIS closest to 1",0.3,-
+"Kalman filter, data Q and R: NIS on the real run",0.754277573473645,-
 "ARX1 samples: unstable",0,count
 "ARX1 samples: fit vs ARX1, 2.5 %",84.1593617344445,%
 "ARX1 samples: fit vs ARX1, median",92.1922065931472,%

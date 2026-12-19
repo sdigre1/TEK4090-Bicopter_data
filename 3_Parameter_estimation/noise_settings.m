@@ -9,7 +9,10 @@ function NS = noise_settings()
 %       x(k+1) = A x(k) + B (u(k) + d(k)),   d ~ N(0, sigma_d^2)   [PWM]
 %       y_m(k) = C x(k) + v(k),               v ~ N(0, R_v)         [rad]
 %   d stands for everything that moves the arm that u does not explain
-%   (air, motors, cable), v for the accelerometer noise.
+%   (air, motors, cable), v for the accelerometer noise. sigma_d is taken
+%   where the rig residual is not driven by u (step 3); sigma_d_upper also
+%   counts ARX1's model error and the arm's nonlinearity as noise. Use it
+%   only as a pessimistic sensitivity check.
 %
 %   Use:
 %       NS = noise_settings();
@@ -20,6 +23,7 @@ function NS = noise_settings()
 %
 %   Fields
 %       sigma_d      input-equivalent disturbance std [PWM]
+%       sigma_d_upper  upper bound on sigma_d [PWM] (all of the residual as noise)
 %       R_v          measurement-noise variance [rad^2]
 %       Q_kf         @(B) sigma_d^2*(B*B'): the same disturbance in the
 %                    states of the model the filter uses (its own B)
@@ -35,9 +39,11 @@ if ~isfile(file)
     error(['%s is missing. Run 3_Parameter_estimation/' ...
         'Estimate_noise_and_uncertainty.m first.'], file);
 end
-S = load(file, 'sigma_d', 'R_v', 'Q_kf_scale', 'R_kf_scale', 'noise_info');
+S = load(file);
+if ~isfield(S, 'sigma_d_upper'), S.sigma_d_upper = S.sigma_d; end   % older step 3 output
 
 NS.sigma_d     = S.sigma_d;
+NS.sigma_d_upper = S.sigma_d_upper;
 NS.R_v         = S.R_v;
 NS.Q_kf        = @(B) S.sigma_d^2 * (B(:) * B(:).');
 NS.R_kf        = S.R_v;
