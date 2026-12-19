@@ -1,0 +1,47 @@
+function NS = noise_settings()
+%NOISE_SETTINGS Noise levels measured on the rig in step 3.
+%   NS = NOISE_SETTINGS() reads noise_parameters.mat, written by
+%   Estimate_noise_and_uncertainty.m in this folder. Every simulation and
+%   Kalman filter from step 4 on takes its noise from here, so they all
+%   use the same numbers instead of their own guesses.
+%
+%   Noise model (ARX1 is the simulated plant, states x, input u in PWM):
+%       x(k+1) = A x(k) + B (u(k) + d(k)),   d ~ N(0, sigma_d^2)   [PWM]
+%       y_m(k) = C x(k) + v(k),               v ~ N(0, R_v)         [rad]
+%   d stands for everything that moves the arm that u does not explain
+%   (air, motors, cable), v for the accelerometer noise.
+%
+%   Use:
+%       NS = noise_settings();
+%       d  = NS.sigma_d * randn(1, N);       % plant: x = A*x + B*(u + d)
+%       v  = sqrt(NS.R_v) * randn(1, N);     % sensor: y_m = y + v
+%       Q  = NS.Q_kf(model.B);               % Kalman filter for that model
+%       R  = NS.R_kf;
+%
+%   Fields
+%       sigma_d      input-equivalent disturbance std [PWM]
+%       R_v          measurement-noise variance [rad^2]
+%       Q_kf         @(B) sigma_d^2*(B*B'): the same disturbance in the
+%                    states of the model the filter uses (its own B)
+%       R_kf         R_v. In simulation the filter knows the true noise.
+%       Q_rig_scale, R_rig_scale
+%                    scales on Q_kf and R_kf that gave NIS closest to 1 on
+%                    the real validation run (step 3). Use them on the rig.
+%       info         where the numbers come from
+
+here = fileparts(mfilename('fullpath'));
+file = fullfile(here, 'noise_parameters.mat');
+if ~isfile(file)
+    error(['%s is missing. Run 3_Parameter_estimation/' ...
+        'Estimate_noise_and_uncertainty.m first.'], file);
+end
+S = load(file, 'sigma_d', 'R_v', 'Q_kf_scale', 'R_kf_scale', 'noise_info');
+
+NS.sigma_d     = S.sigma_d;
+NS.R_v         = S.R_v;
+NS.Q_kf        = @(B) S.sigma_d^2 * (B(:) * B(:).');
+NS.R_kf        = S.R_v;
+NS.Q_rig_scale = S.Q_kf_scale;
+NS.R_rig_scale = S.R_kf_scale;
+NS.info        = S.noise_info;
+end

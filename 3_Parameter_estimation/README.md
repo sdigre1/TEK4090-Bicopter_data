@@ -1,11 +1,44 @@
-# Step 3: Parameter estimation
+# Step 3: Parameter estimation (noise levels, Kalman filter Q and R, model uncertainty)
 
-Not defined yet. Decide what this step covers before adding code. Two readings:
+Run `Estimate_noise_and_uncertainty.m` (any current folder). It reads ARX1-ARX3
+from `1_ARX_identification/` and the two rig runs from `0_Collect_IO_data/`,
+and writes everything into this folder.
 
-- **Uncertainty of the identified parameters:** the parameter covariance of
-  ARX1 (`getcov`) and the ARX2/ARX3 ensembles in `1_ARX_identification/`. Step 9
-  needs this to propagate model uncertainty.
-- **Physical parameters:** J, b and tau_g in
-  J*theta_dd = l*(T_R - T_L) - b*theta_d - tau_g(theta) + d(t),
-  estimated from ARX1 or from the step 0 data. Only needed if the paper uses
-  the physical model.
+What it estimates, all from the rig data:
+
+1. **Noise levels for the simulation.** The disturbance on the validation run
+   (measured angle minus the ARX1 simulation) is split at the edge of the
+   excited band, 1.67 Hz. Below: real angle motion, modelled as a white
+   input-equivalent torque disturbance `d` with std `sigma_d` [PWM], entering
+   like the input (`x(k+1) = A x + B (u + d)`). Above: measurement noise
+   (accelerometer vibration), white with variance `R_v` [rad^2].
+2. **Kalman filter Q and R.** `Q = sigma_d^2 * B*B'`, `R = R_v`. The filter
+   with ARX1 is run on the real validation run for a grid of scale factors on
+   Q and R; NIS near 1 means Q and R agree with the data. Also reported: the
+   0.5 s open-loop prediction error from the filtered state (what a 0.5 s jam
+   leaves).
+3. **Model uncertainty.** 200 plants drawn from the parameter covariance of
+   each of ARX1, ARX2 and ARX3, scored like the ladder (fit vs ARX1, DC gain
+   ratio). Step 9 can use them to propagate model uncertainty.
+
+Outputs:
+
+| File | Contents |
+|---|---|
+| `noise_parameters.mat` | `sigma_d`, `R_v`, `Q_arx1`, `Q_kf_scale`, `R_kf_scale`, `noise_info` |
+| `ARX_samples.mat` | `Samp.ARX1/ARX2/ARX3` (sampled `a`, `b`, fit, DC ratio, stability), `samp_info` (ARX1 covariance) |
+| `step3_summary.csv` | The main numbers |
+| `step3_kalman_check.csv` | NIS, innovation RMS and 0.5 s prediction error for each Q/R scale |
+| `figures/step3_noise_and_uncertainty.pdf/.png` | (a) disturbance spectrum: rig, noise model, today's simulation; (b) model uncertainty against the ladder |
+
+**Using the numbers in later steps.** Call `NS = noise_settings();` (in this
+folder) instead of typing noise levels into a script. It reads
+`noise_parameters.mat` and gives `NS.sigma_d`, `NS.R_v`, `NS.Q_kf(B)`
+(`sigma_d^2*B*B'` for a model's own `B`), `NS.R_kf`, and the rig scales
+`NS.Q_rig_scale`, `NS.R_rig_scale`. Steps 4-9 all take their noise from it.
+
+Caveat: the ARX residuals are not white (the 10-tap moving average of the
+angle shows at lags 10 and 20), so the covariances and NIS are approximate.
+
+Not covered: physical parameters (J, b, tau_g of the arm equation). The paper
+uses black-box ARX models.

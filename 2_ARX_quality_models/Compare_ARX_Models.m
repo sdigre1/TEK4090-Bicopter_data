@@ -563,9 +563,21 @@ function c = tint(c)
 end
 
 function fig = new_fig(name, w, h)
-    fig = figure('Name', name, 'Color', 'w', 'Units', 'inches');
+    fig = figure('Name', name, 'Color', 'w', 'WindowStyle', 'normal', 'Units', 'inches');
     fig.Position(3:4) = [w h];
+    fig.UserData = struct('paper_size', [w h]);
     light_theme(fig);
+end
+
+function paper_size(fig)
+    % exportgraphics saves a figure at its on-screen size. A docked or
+    % maximised window gives a far too large figure with tiny text, so put
+    % the paper size from new_fig back before saving.
+    if isstruct(fig.UserData) && isfield(fig.UserData, 'paper_size')
+        fig.WindowStyle = 'normal';
+        fig.Units = 'inches';
+        fig.Position(3:4) = fig.UserData.paper_size;
+    end
 end
 
 function light_theme(fig)
@@ -596,6 +608,7 @@ end
 function save_fig(fig, out_dir, name, do_save, dpi)
     if ~do_save, return; end
     if ~isfolder(out_dir), mkdir(out_dir); end
+    paper_size(fig);
     drawnow;
     exportgraphics(fig, fullfile(out_dir, [name '.pdf']), 'ContentType', 'vector', 'BackgroundColor', 'white');
     exportgraphics(fig, fullfile(out_dir, [name '.png']), 'Resolution', dpi, 'BackgroundColor', 'white');

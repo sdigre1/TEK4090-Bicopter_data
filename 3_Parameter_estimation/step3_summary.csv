@@ -1,0 +1,19 @@
+quantity,value,unit
+"lambda (ARX1 one-step residual variance)",0.000271204989416763,rad^2
+"rig disturbance std, total",2.30295837517468,deg
+"rig disturbance std, below band edge",1.64273263001668,deg
+"rig disturbance std, above band edge",1.61401573228568,deg
+"sigma_d (input-equivalent disturbance)",16.6586402325931,PWM
+"R_v (measurement noise variance)",0.000820906168743885,rad^2
+"noise model check: simulated std, total",2.33139303985106,deg
+"today's simulation: std, total",2.54500995752906,deg
+"today's simulation: std, below band edge",2.20754211278516,deg
+"today's simulation: std, above band edge",1.26642548308304,deg
+"Kalman filter: Q scale with NIS closest to 1",1,-
+"Kalman filter: R scale with NIS closest to 1",0.3,-
+"Kalman filter, data Q and R: NIS on the real run",0.51245434769515,-
+"ARX1 samples: unstable",0,count
+"ARX1 samples: fit vs ARX1, 2.5 %",71.726908695067,%
+"ARX1 samples: fit vs ARX1, median",88.0243803159435,%
+"ARX1 samples: DC ratio, 2.5 %",0.746987728310558,-
+"ARX1 samples: DC ratio, 97.5 %",1.37945538915715,-

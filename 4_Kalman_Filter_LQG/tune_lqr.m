@@ -6,13 +6,18 @@ addpath(here,'-begin');
 assert(isfile(fullfile(here,'Kalman_Filter_Predictor.m')), 'Missing Kalman_Filter_Predictor.m');
 modelDir=fullfile(root,'1_ARX_identification');
 names=["ARX1";"ARX2";"ARX3"];
-Rvalues = 1e-4;
-qKF=1e-4; rKF=3e-4; qPlant=1e-5; rSensor=1e-4;
+Rvalues = [1e-6 3e-6 1e-5 3e-5 1e-4 3e-4 1e-3];   % R_LQR candidates, Q_LQR = C'C
+% Noise measured on the rig in step 3 (noise_settings.m): the plant gets an
+% input disturbance d ~ N(0,sigma_d^2), x(k+1) = A x + B (u + d), and sensor
+% noise v ~ N(0,R_v). Each model's Kalman filter knows these levels:
+% Q = sigma_d^2*B*B' with its own B, R = R_v. Only the model differs.
+addpath(fullfile(root,'3_Parameter_estimation'));
+NS = noise_settings();
 Tsim=20; amplitude=deg2rad(2); frequency=0.2;
 uMax=7; thetaMax=0.3; % Verify against current MPC and hardware limits
 trainSeeds = [1:10, 101:110];
 valSeeds = 201:230;
-exportAllTraces=true;
+exportAllTraces=false;   % 7 weights x 60 runs: the sweep traces would be ~100 MB. Validation traces are always written.
 M=cell(3,1);
 for m=1:3
     M{m}=load(fullfile(modelDir,char(names(m)+".mat")));
@@ -30,7 +35,8 @@ for m=1:3
     f=char(names(m)+".mat"); copyfile(fullfile(modelDir,f),fullfile(out,'Model_Snapshot',f));
 end
 copyfile([mfilename('fullpath') '.m'],out); copyfile(fullfile(here,'Kalman_Filter_Predictor.m'),out);
-settings=table(Ts,Tsim,amplitude,frequency,uMax,thetaMax,qKF,rKF,qPlant,rSensor);
+sigma_d=NS.sigma_d; R_v=NS.R_v;
+settings=table(Ts,Tsim,amplitude,frequency,uMax,thetaMax,sigma_d,R_v);
 writetable(settings,fullfile(out,'experiment_settings.csv'));
 train=runSweep(Rvalues,trainSeeds,'sweep_timeseries.csv',exportAllTraces);
 writetable(train,fullfile(out,'all_trials.csv'));
@@ -45,7 +51,7 @@ feasible = summary.Failures == 0 & ...
     summary.AngleViolations == 0 & ...
     summary.SaturationSamples == 0;
 report=fopen(fullfile(out,'LQR_Tuning_Report.md'),'w'); assert(report>=0); cleanup=onCleanup(@() fclose(report));
-fprintf(report,'# LQR tuning report\n\nNominal LQG simulations using ARX1 as common simulated plant. Q_LQR = C''C; R_LQR swept over %d positive values. Fixed KF Q = %.3g I, R = %.3g. Plant Q = %.3g I, sensor R = %.3g. Reference %.3g deg at %.3g Hz; duration %.3g s; input limit +/-%.3g; angle limit +/-%.3g rad. No jamming.\n\n',numel(Rvalues),qKF,rKF,qPlant,rSensor,rad2deg(amplitude),frequency,Tsim,uMax,thetaMax);
+fprintf(report,'# LQR tuning report\n\nNominal LQG simulations using ARX1 as common simulated plant. Q_LQR = C''C; R_LQR swept over %d positive values. Rig noise (step 3): input disturbance sigma_d = %.3g PWM, sensor R_v = %.3g rad^2; each model''s Kalman filter uses Q = sigma_d^2*B*B'' (own B) and R = R_v. Reference %.3g deg at %.3g Hz; duration %.3g s; input limit +/-%.3g; angle limit +/-%.3g rad. No jamming.\n\n',numel(Rvalues),NS.sigma_d,NS.R_v,rad2deg(amplitude),frequency,Tsim,uMax,thetaMax);
 fprintf(report,'All candidates use identical noise sequences for each seed, not identical trajectories because control differs. LQR uses a constant-reference prefilter and saturated input; the applied input feeds the estimator. Failed designs and nonfinite trajectories are rejected. Selection requires zero angle violations, zero failed simulations and zero saturation samples on all tuning trials, then minimizes mean tracking RMSE; ties favor lower RMS input.\n\n');
 if ~any(feasible)
     fprintf(report,'No common feasible weight was found. Inspect all_trials.csv and common_weight_summary.csv; do not deploy a weight from this sweep.\n');
@@ -71,7 +77,7 @@ for m=1:3
     fprintf(report,'| %s | %.6g | %.6g | %g | %g | %.6g | %g |\n',char(vs.Model(m)),vs.MeanTrackingRMSE_deg(m),vs.WorstRunRMSE_deg(m),vs.AngleViolations(m),vs.SaturationSamples(m),vs.MeanRMSControl(m),vs.Failures(m));
 end
 if any(vs.Failures>0 | vs.AngleViolations>0 | vs.SaturationSamples>0), fprintf(report,'\n**Validation failed constraints or numerical checks: do not finalize.**\n'); end
-fprintf(report,'\n## Limitations\n\nFinite simulations do not prove stability or holdover performance. ARX1 as plant favors its matching controller. Noise covariances and limits are assumed simulation settings, not measured hardware specifications. The reference prefilter targets constant references, not exact sinusoidal tracking. No jamming was used. R is optimal only within the tested grid and criterion.\n');
+fprintf(report,'\n## Limitations\n\nFinite simulations do not prove stability or holdover performance. ARX1 as plant favors its matching controller. Noise levels are measured on the rig (step 3) but modelled as white. The input limit +/-7 is the identification amplitude, not the actuator range. The reference prefilter targets constant references, not exact sinusoidal tracking. No jamming was used. R is optimal only within the tested grid and criterion.\n');
 disp(best); disp(vs); fprintf('Results: %s\n',out);
 
     function T=runSweep(weights,seeds,traceName,exportTrace)
@@ -81,16 +87,16 @@ disp(best); disp(vs); fprintf('Results: %s\n',out);
                 s=M{m}; nx=size(s.A,1); designError="";
                 try, [K,F,rho]=design(s,weights(j)); catch ME, designError=string(ME.message); K=[]; F=NaN; rho=NaN; end
                 for seed=seeds
-                    rng(seed,'twister'); w=sqrt(qPlant)*randn(np,N); v=sqrt(rSensor)*randn(N,1);
+                    rng(seed,'twister'); d=NS.sigma_d*randn(N,1); v=sqrt(NS.R_v)*randn(N,1);
                     y=nan(N,1); ym=y; yh=y; u=y; cmd=y; status=designError;
                     if strlength(status)==0
-                        x=zeros(np,1); xh=zeros(nx,1); P=eye(nx); Q=qKF*eye(nx);
+                        x=zeros(np,1); xh=zeros(nx,1); P=eye(nx); Q=NS.Q_kf(s.B);
                         try
                             for k=1:N
-                                if k>1, x=p.A*x+p.B*u(k-1)+w(:,k); end
+                                if k>1, x=p.A*x+p.B*(u(k-1)+d(k-1)); end
                                 y(k)=p.C*x; ym(k)=y(k)+v(k);
                                 if k>1
-                                    [xh,P,yh(k)]=Kalman_Filter_Predictor(s.A,s.B,s.C,s.D,Q,rKF,xh,P,u(k-1),0,ym(k),true);
+                                    [xh,P,yh(k)]=Kalman_Filter_Predictor(s.A,s.B,s.C,s.D,Q,NS.R_kf,xh,P,u(k-1),0,ym(k),true);
                                 else, yh(k)=s.C*xh; end
                                 cmd(k)=-K*xh+F*ref(k); u(k)=max(-uMax,min(uMax,cmd(k)));
                                 if ~all(isfinite([x;xh;P(:);y(k);yh(k);cmd(k)])), error('Nonfinite simulation'); end

@@ -12,15 +12,20 @@ modelNames = ["ARX1","ARX2","ARX3"];
 referenceName = "ARX1"; % Change only if a different reference is justified.
 assert(isfile(fullfile(here,'Kalman_Filter_Predictor.m')), ...
     'Kalman_Filter_Predictor.m must be in 4_Kalman_Filter_LQG.');
+addpath(fullfile(root,'3_Parameter_estimation'));
 addpath(here,'-begin');
 
-qValues = 10.^(-8:-3);             % Q_filter = q*eye(nx)
-rValues = [1e-5 3e-5 1e-4 3e-4 1e-3]; % R_filter = r
-QplantScale = 1e-5;                 % FIXED simulated process noise
-Rsensor = 1e-4;                     % FIXED simulated sensor noise
+% Noise measured on the rig in step 3 (noise_settings.m). The simulated plant
+% gets an input disturbance d ~ N(0,sigma_d^2), x(k+1) = A x + B (u + d), and
+% sensor noise v ~ N(0,R_v). The filter of each model uses
+% Q = q * sigma_d^2*B*B' (the model's own B) and R = r * R_v, so the grids
+% below are SCALES: q = r = 1 is the filter that knows the true noise.
+NS = noise_settings();
+qValues = [0.1 0.3 1 3 10];         % Q_filter = q * NS.Q_kf(B)
+rValues = [0.3 1 3];                % R_filter = r * NS.R_kf
 Tsim = 15;                         % seconds
-inputAmplitude = 0.2;              % same input units as original test
-inputFrequency = 0.5;              % Hz
+inputFrequency = 0.2;              % Hz, as the closed-loop reference
+inputAmplitude = NaN;              % set below from ARX1: moves it about +-2 deg
 angleLimit = 0.3;                   % rad; nominal operating envelope
 trainSeeds = 1:10;
 validationSeeds = 101:110;
@@ -43,6 +48,8 @@ pIndex = find(modelNames == referenceName,1);
 assert(~isempty(pIndex),'Unknown reference plant.');
 plant = models{pIndex};
 Ts = plant.Ts;
+dcPlant = plant.C*((eye(size(plant.A,1))-plant.A)\plant.B);   % rad per PWM
+inputAmplitude = deg2rad(2)/abs(dcPlant);                    % PWM
 assert(all(abs(sampleTime-Ts) < 1e-9), ...
     'Sample times differ. Identify/convert models at a common Ts before comparing.');
 if any(feedthrough ~= 0)
@@ -63,8 +70,8 @@ u = inputAmplitude*sin(2*pi*inputFrequency*t);
 
 %% 3. Generate fixed plant/sensor realizations, independent of filter Q/R
 % Each realization is reused by ALL filter candidates and ALL models.
-trainData = makeData(plant,t,u,QplantScale,Rsensor,trainSeeds,angleLimit);
-valData = makeData(plant,t,u,QplantScale,Rsensor,validationSeeds,angleLimit);
+trainData = makeData(plant,t,u,NS,trainSeeds,angleLimit);
+valData = makeData(plant,t,u,NS,validationSeeds,angleLimit);
 
 %% 4. New results folder; preserve exact models used
 outDir = fullfile(here,'results','Kalman_tuning', ...
@@ -92,7 +99,7 @@ for m = 1:M
     for j = 1:J
         q = pairs(j,1); r = pairs(j,2);
         for s = 1:S
-            [yhat,sigma,v] = estimate(models{m},trainData{s},u,q,r);
+            [yhat,sigma,v] = estimate(models{m},trainData{s},u,q,r,NS);
             metrics(m,j,s,:) = reshape(v,1,1,1,4);
             row = row+1;
             raw(row,:) = [m,q,r,trainSeeds(s),v];
@@ -120,10 +127,10 @@ summary = table(repelem(modelNames(:),J),repmat(pairs(:,1),M,1), ...
 writetable(summary,fullfile(outDir,'sweep_summary.csv'));
 
 % Equal weight per model; smallest mean nominal RMSE wins.
-% Tie-break: prefer R closer to the assumed sensor variance, then smaller q.
+% Tie-break: prefer r closer to 1 (the measured sensor noise), then smaller q.
 score = mean(avgRMSE,1).';
 common = table(pairs(:,1),pairs(:,2),score,max(avgRMSE,[],1).', ...
-    abs(log10(pairs(:,2)/Rsensor)), 'VariableNames', ...
+    abs(log10(pairs(:,2))), 'VariableNames', ...
     {'q','R','MeanRMSE_deg','WorstModelMeanRMSE_deg','RDistance'});
 common = sortrows(common,{'MeanRMSE_deg','RDistance','q'});
 writetable(common,fullfile(outDir,'common_pair_summary.csv'));
@@ -136,7 +143,7 @@ writetable(selected,fullfile(outDir,'selected_settings.csv'));
 individual = summary([],:);
 for m = 1:M
     ix = find(summary.Model == modelNames(m));
-    ranking = [summary.MeanRMSE_deg(ix),abs(log10(summary.R(ix)/Rsensor)),summary.q(ix)];
+    ranking = [summary.MeanRMSE_deg(ix),abs(log10(summary.R(ix))),summary.q(ix)];
     [~,order] = sortrows(ranking,[1 2 3]);
     individual = [individual; summary(ix(order(1)),:)]; %#ok<AGROW>
 end
@@ -148,7 +155,7 @@ valRaw = nan(M*V,8);
 row = 0;
 for m = 1:M
     for s = 1:V
-        [yhat,sigma,v] = estimate(models{m},valData{s},u,qBest,RBest);
+        [yhat,sigma,v] = estimate(models{m},valData{s},u,qBest,RBest,NS);
         row = row+1;
         valRaw(row,:) = [m,qBest,RBest,validationSeeds(s),v];
         appendTrace(fullfile(outDir,'validation_timeseries.csv'), ...
@@ -179,19 +186,19 @@ fprintf(fid,['Common simulated reference plant: **%s**. No jamming; known input.
     'Each of the three identified models is used by the existing Kalman filter. ' ...
     'All candidates receive identical true and measured signals for a given seed.\n\n'],char(referenceName));
 fprintf(fid,'- Ts: %.9g s; duration: %.6g s; input: %.6g sin(2*pi*%.6g*t).\n',Ts,t(end),inputAmplitude,inputFrequency);
-fprintf(fid,'- Fixed plant noise: Q_plant = %.8g I; sensor variance R_sensor = %.8g rad^2.\n',QplantScale,Rsensor);
-fprintf(fid,'- Q_filter = q I in each model''s own state coordinates; R_filter = R. P0 = I.\n');
+fprintf(fid,'- Plant noise measured on the rig (step 3, noise_settings.m): input disturbance sigma_d = %.4g PWM; sensor variance R_v = %.4g rad^2.\n',NS.sigma_d,NS.R_v);
+fprintf(fid,'- Q_filter = q * sigma_d^2*B*B'' with each model''s own B; R_filter = r * R_v. P0 = I. q = r = 1 is the filter that knows the true noise.\n');
 fprintf(fid,'- q grid: `%s`; R grid: `%s`.\n',mat2str(qValues),mat2str(rValues));
 fprintf(fid,'- Tuning seeds: `%s`; independent validation seeds: `%s`.\n',mat2str(trainSeeds),mat2str(validationSeeds));
 fprintf(fid,'- %d candidates x %d models x %d tuning seeds = %d trials.\n',J,M,S,M*J*S);
 fprintf(fid,['- RMSE and maximum error compare the estimated angle against the simulated true angle, in degrees. ' ...
     'The known initial sample is excluded. Coverage is the percentage of samples within two predicted output standard deviations.\n\n']);
 fprintf(fid,'## Selected common setting\n\n');
-fprintf(fid,'- q = **%.8g**; R = **%.8g**.\n',qBest,RBest);
+fprintf(fid,'- q = **%.8g**; r = **%.8g** (scales on sigma_d^2*B*B'' and R_v).\n',qBest,RBest);
 fprintf(fid,'- Mean tuning RMSE across models and seeds: %.8g deg.\n',selected.MeanRMSE_deg);
 fprintf(fid,'- Worst model mean tuning RMSE: %.8g deg.\n\n',selected.WorstModelMeanRMSE_deg);
 fprintf(fid,['Selection minimizes the equally weighted mean of nominal angle RMSE across models and seeds. ' ...
-    'Exact ties favor R nearest the assumed sensor variance, then smaller q. The same scalar tuning policy is selected for MPC and LQG.\n\n']);
+    'Exact ties favor r nearest 1, then smaller q. The same scalar tuning policy is selected for MPC and LQG.\n\n']);
 if any(qBest == qValues([1 end])) || any(RBest == rValues([1 end]))
     fprintf(fid,'**Grid warning:** at least one selected value is on a search boundary. Consider extending that side and revalidating on fresh seeds.\n\n');
 end
@@ -209,15 +216,15 @@ end
 fprintf(fid,'\n## Interpretation and limitations\n\n');
 fprintf(fid,['The reference plant is a simulation proxy, not measured ground truth. ' ...
     'The reference model has an exact nominal dynamics match, which can favor it. ' ...
-    'The simulated noise values are assumptions carried from earlier tests, not independently measured covariances. ' ...
-    'Q=qI depends on the model state basis; identical q is not identical physical process noise. ' ...
+    'The simulated noise levels are measured on the rig (step 3) but modelled as white; the real disturbance and the sensor noise (10-tap moving average) are not white. ' ...
+    'Q = q*sigma_d^2*B*B'' puts the same input disturbance into every model, so the same q means the same physical disturbance. ' ...
     'Q and R jointly affect the gain and can trade off, so the selected values are effective tuning parameters, not identified physical covariances. ' ...
     'A small nominal angle error does not establish hidden-state accuracy, closed-loop stability or holdover time. ' ...
     'Validate both controllers without jamming before conducting the independent holdover experiments.\n\n']);
 fprintf(fid,'## Applying the setting\n\n');
-fprintf(fid,'```matlab\nQ = %.8g * eye(nx);\nR = %.8g;\n```\n\n',qBest,RBest);
+fprintf(fid,'```matlab\nNS = noise_settings();\nQ = %.8g * NS.Q_kf(B);\nR = %.8g * NS.R_kf;\n```\n\n',qBest,RBest);
 fprintf(fid,['Use these filter values for both controller types and all models, subject to validation. ' ...
-    'Keep Q_plant and R_sensor fixed and separate. The individual optima in best_per_model.csv are diagnostic only.\n\n']);
+    'Keep the plant noise (noise_settings.m) fixed and separate from the filter scales. The individual optima in best_per_model.csv are diagnostic only.\n\n']);
 fprintf(fid,'## Files\n\n- all_trials.csv: every tuning trial (one row per model, pair and seed).\n');
 fprintf(fid,'- sweep_summary.csv: per-model candidate statistics.\n- common_pair_summary.csv: common candidate ranking.\n- selected_settings.csv: selected pair.\n- best_per_model.csv: individual optima.\n- validation_trials.csv and validation_summary.csv: independent validation metrics.\n- validation_timeseries.csv: all validation samples.\n- model_metadata.csv and Model_Snapshot: model checks and exact input files.\n');
 if exportAllTraces
@@ -253,19 +260,20 @@ assert(n>0 && isequal(size(S.A),[n n]) && isequal(size(S.B),[n 1]) && ...
     'Expected discrete SISO matrices A,B,C,D and positive Ts in %s',file);
 end
 
-function data = makeData(plant,t,u,qPlant,rSensor,seeds,angleLimit)
+function data = makeData(plant,t,u,NS,seeds,angleLimit)
+% Plant runs with the rig noise: input disturbance d and sensor noise v.
 n = size(plant.A,1);
 N = numel(t);
 data = cell(numel(seeds),1);
 for s = 1:numel(seeds)
     rng(seeds(s),'twister');
-    w = sqrt(qPlant)*randn(n,N-1);
-    v = sqrt(rSensor)*randn(N,1);
+    d = NS.sigma_d*randn(1,N-1);
+    v = sqrt(NS.R_v)*randn(N,1);
     x = zeros(n,1);
     y = zeros(N,1);
     y(1) = plant.C*x + plant.D*u(1);
     for k = 2:N
-        x = plant.A*x + plant.B*u(k-1) + w(:,k-1);
+        x = plant.A*x + plant.B*(u(k-1) + d(k-1));
         y(k) = plant.C*x + plant.D*u(k);
     end
     assert(all(isfinite(y)) && max(abs(y)) <= angleLimit, ...
@@ -276,10 +284,11 @@ for s = 1:numel(seeds)
 end
 end
 
-function [yhat,sigma,v] = estimate(S,data,u,q,r)
+function [yhat,sigma,v] = estimate(S,data,u,q,r,NS)
 n = size(S.A,1);
 N = numel(u);
-Q = q*eye(n);
+Q = q*NS.Q_kf(S.B);
+r = r*NS.R_kf;
 xhat = zeros(n,1);
 P = eye(n);
 yhat = nan(N,1); sigma = nan(N,1);
