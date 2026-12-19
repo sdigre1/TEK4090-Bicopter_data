@@ -3,14 +3,19 @@
 % identified models (step 1), so that steps 4-9 do not rest on hand-picked
 % numbers and the paper can discuss how certain the results are.
 %
-% (1) Noise levels for the simulation. The disturbance on the validation
-%     run is what ARX1 does not explain: v = y - (ARX1 simulation of u).
-%     It is split at the edge of the excited band (1.67 Hz):
+% (1) Noise levels for the simulation. The residual on the validation run
+%     is what ARX1 does not explain: v = y - (ARX1 simulation of u).
+%       above the excited band (1.67 Hz): measurement noise (accelerometer
+%               vibration), white with variance R_v [rad^2]
 %       below : real angle motion, modelled as an input-equivalent torque
 %               disturbance d, white with std sigma_d [PWM], entering like u:
 %               x(k+1) = A x(k) + B (u(k) + d(k))   (the d(t) of the arm equation)
-%       above : measurement noise (accelerometer vibration), white with
-%               variance R_v [rad^2]
+%     Not all of v below 1.67 Hz is disturbance: part of it is driven by u
+%     (ARX1's own model error and the arm's nonlinearity), which shows as
+%     coherence between u and v. sigma_d is therefore taken from the band
+%     f_dist below the input's corner, where u explains almost none of v.
+%     sigma_d_upper counts all of v below 1.67 Hz as disturbance: an upper
+%     bound for a sensitivity check.
 %     Process-noise covariance for a model (A, B): Q = sigma_d^2 * B*B'.
 %
 % (2) Kalman filter Q and R. The filter with ARX1 runs on the real
@@ -46,6 +51,7 @@ mdir = fullfile(root, '1_ARX_identification');
 ddir = fullfile(root, '0_Collect_IO_data');
 
 f_band    = 50/30;    % excited band edge [Hz]: below = angle motion, above = measurement noise
+f_dist    = [0.05 0.3];   % band for sigma_d [Hz]: here u explains almost none of v (coherence at the noise floor)
 n_samp    = 200;      % plants drawn from each model's parameter covariance
 seed_samp = 11;
 seed_ref  = 3;  u_band = [0 1/30];  u_amp = 7;   % fresh input of step 1 (fit vs ARX1)
@@ -60,38 +66,55 @@ na = numel(a) - 1;  nk = find(b ~= 0, 1) - 1;  nb = numel(b) - nk;
 [u_val, y_val] = load_run(ddir, M1, 'file_val', 'openloop_VAL_*.mat');
 
 %% (1) Noise levels
-v = y_val - filter(b, a, u_val);              % disturbance: what ARX1 does not explain
+v = y_val - filter(b, a, u_val);              % residual: what ARX1 does not explain
 [v_lf, v_hf] = split_band(v, Ts, f_band);
 g   = filter(b, a, [1; zeros(2e4, 1)]);       % impulse response of ARX1
-sigma_d = std(v_lf) / norm(g);                % input-equivalent disturbance [PWM]
-R_v     = var(v_hf) / (1 - 2*f_band*Ts);      % white noise with the same power above f_band
-Q_arx1  = sigma_d^2 * (M1.B * M1.B.');        % process-noise covariance for ARX1's states
+R_v = var(v_hf) / (1 - 2*f_band*Ts);          % white noise with the same power above f_band
+to_deg = 180/pi;
+
+% Per band: the input noise d that would explain v's power there, and the
+% coherence between u and v (near 0: v is not driven by u, so it is real
+% disturbance; with 6 segments, about 0.17 is already "unrelated").
+[f, Pv] = psd_welch(v, Ts, 1024);
+Cuv = coh_welch(u_val, v, 1024);
+G   = freq_arx(a, b, 2*pi*f*Ts);
+Pd1 = 2*Ts*abs(G).^2;                         % one-sided PSD of a unit white d through ARX1
+edges = [f_dist(1) f_dist(2) 0.7 1.2 f_band 3 6];
+fprintf('\nResidual v = y - ARX1 simulation, per band:\n');
+fprintf('   band [Hz]     sigma_d seen [PWM]   coherence u-v\n');
+for i = 1:numel(edges)-1
+    k = f >= edges(i) & f < edges(i+1);
+    fprintf('   %4.2f-%4.2f    %6.1f               %4.2f\n', edges(i), edges(i+1), ...
+        sqrt(sum(Pv(k))/sum(Pd1(k))), mean(Cuv(k)));
+end
+
+% sigma_d from f_dist, where v is disturbance only. Higher up in the band
+% the input-driven part (model error, nonlinearity) adds to v; counting it
+% as noise gives sigma_d_upper.
+k = f >= f_dist(1) & f < f_dist(2);
+sigma_d       = sqrt(sum(Pv(k)) / sum(Pd1(k)));   % input-equivalent disturbance [PWM]
+sigma_d_upper = std(v_lf) / norm(g);              % all of v below f_band as disturbance
+Q_arx1 = sigma_d^2 * (M1.B * M1.B.');             % process-noise covariance for ARX1's states
 
 % Check: simulate the noise model and today's simulation noise, compare with the rig
 rng(1);  n = 2e5;
-y_mod = filter(b, a, sigma_d*randn(n, 1)) + sqrt(R_v)*randn(n, 1);
+e_d = randn(n, 1);  e_v = randn(n, 1);
+y_mod = filter(b, a, sigma_d*e_d) + sqrt(R_v)*e_v;
+y_up  = filter(b, a, sigma_d_upper*e_d) + sqrt(R_v)*e_v;
 y_now = filter(1, a, sqrt(16*Q_now)*randn(n, 1)) + sqrt(R_now)*randn(n, 1);   % 16 states, each w_i -> y as q^-i/A
 [m_lf, m_hf] = split_band(y_mod, Ts, f_band);
+[p_lf, p_hf] = split_band(y_up, Ts, f_band);
 [c_lf, c_hf] = split_band(y_now, Ts, f_band);
-to_deg = 180/pi;
-fprintf('\nDisturbance (std, deg)     total   below %.2f Hz   above\n', f_band);
-fprintf('  rig, validation run      %5.2f   %5.2f          %5.2f\n', to_deg*[std(v) std(v_lf) std(v_hf)]);
-fprintf('  noise model from data    %5.2f   %5.2f          %5.2f\n', to_deg*[std(y_mod) std(m_lf) std(m_hf)]);
-fprintf('  today''s simulation       %5.2f   %5.2f          %5.2f\n', to_deg*[std(y_now) std(c_lf) std(c_hf)]);
-fprintf('sigma_d = %.2f PWM (input-equivalent), R_v = %.2e rad^2 (std %.2f deg)\n', sigma_d, R_v, sqrt(R_v)*to_deg);
-
-% How flat is the disturbance seen as an input noise? sigma_d per band
-[f, Pv] = psd_welch(v, Ts, 1024);
-G = freq_arx(a, b, 2*pi*f*Ts);
-sd_f = sqrt(Pv ./ (2*Ts*abs(G).^2));          % one-sided PSD of white d through G: 2*Ts*sigma^2*|G|^2
-edges = [0.05 0.3 0.7 1.2 f_band 3 6];
-fprintf('sigma_d seen per band [PWM]:');
-for i = 1:numel(edges)-1
-    k = f >= edges(i) & f < edges(i+1);
-    fprintf('  %.2f-%.2f Hz: %.1f', edges(i), edges(i+1), median(sd_f(k)));
-end
-fprintf('\n');
-
+fprintf('\nDisturbance (std, deg)       total   below %.2f Hz   above\n', f_band);
+fprintf('  rig, validation run        %5.2f   %5.2f          %5.2f\n', to_deg*[std(v) std(v_lf) std(v_hf)]);
+fprintf('  noise model (sigma_d)      %5.2f   %5.2f          %5.2f\n', to_deg*[std(y_mod) std(m_lf) std(m_hf)]);
+fprintf('  upper bound (sigma_d_upper)%5.2f   %5.2f          %5.2f\n', to_deg*[std(y_up) std(p_lf) std(p_hf)]);
+fprintf('  today''s simulation         %5.2f   %5.2f          %5.2f\n', to_deg*[std(y_now) std(c_lf) std(c_hf)]);
+fprintf('sigma_d = %.2f PWM (input-equivalent, %.2f-%.2f Hz), upper bound %.2f PWM\n', ...
+    sigma_d, f_dist(1), f_dist(2), sigma_d_upper);
+fprintf('R_v = %.2e rad^2 (std %.2f deg)\n', R_v, sqrt(R_v)*to_deg);
+fprintf('The rig residual below %.2f Hz that the noise model leaves out is driven by u\n', f_band);
+fprintf('(ARX1 model error, nonlinearity). In simulation ARX1 is the plant, so it has no such error.\n\n');
 
 %% (2) Kalman filter Q and R, checked on the real validation run
 cQ = [0.1 0.3 1 3 10];   cR = [0.3 1 3];   k_pred = 50;   n_burn = 200;
@@ -114,10 +137,12 @@ fprintf('NIS closest to 1: Q scale %.1f, R scale %.1f (NIS %.2f)\n', Q_kf_scale,
 writetable(kf, fullfile(here, 'step3_kalman_check.csv'));
 
 noise_info = struct('f_band', f_band, 'run_val', string(M1.info.file_val), 'created', string(datetime('now')), ...
-    'method', "v = y_val - ARX1 sim; below f_band -> white input disturbance d through ARX1; above -> white measurement noise", ...
+    'method', "v = y_val - ARX1 sim; sigma_d from v in f_dist (u-v coherence at the noise floor) as white input disturbance through ARX1; " + ...
+              "sigma_d_upper = all of v below f_band; above f_band -> white measurement noise R_v", ...
+    'f_dist', f_dist, ...
     'kf_note', "Simulation: plant noise sigma_d, R_v; Kalman filter Q = sigma_d^2*B*B', R = R_v (matched). " + ...
                "Q_kf_scale/R_kf_scale: scales with NIS closest to 1 on the real run, for rig experiments.");
-save(fullfile(here, 'noise_parameters.mat'), 'sigma_d', 'R_v', 'Q_arx1', 'Q_kf_scale', 'R_kf_scale', 'noise_info');
+save(fullfile(here, 'noise_parameters.mat'), 'sigma_d', 'sigma_d_upper', 'R_v', 'Q_arx1', 'Q_kf_scale', 'R_kf_scale', 'noise_info');
 
 %% (3) Parameter uncertainty of ARX1, ARX2 and ARX3
 % ARX1: the same least-squares problem as arx(z_id, [na nb nk]) in step 1,
@@ -204,18 +229,19 @@ save(fullfile(here, 'ARX_samples.mat'), 'Samp', 'samp_info');
 s1 = Samp.ARX1;  pf = prctile_(s1.fit_ref_sim(s1.stable), [2.5 50 97.5]);  pd = prctile_(s1.dc_ratio(s1.stable), [2.5 50 97.5]);
 quantity = ["lambda (ARX1 one-step residual variance)"; "rig disturbance std, total"; ...
     "rig disturbance std, below band edge"; "rig disturbance std, above band edge"; ...
-    "sigma_d (input-equivalent disturbance)"; "R_v (measurement noise variance)"; ...
+    "sigma_d (input-equivalent disturbance)"; "sigma_d upper bound (all of v below band edge)"; ...
+    "R_v (measurement noise variance)"; ...
     "noise model check: simulated std, total"; "today's simulation: std, total"; ...
     "today's simulation: std, below band edge"; "today's simulation: std, above band edge"; ...
     "Kalman filter: Q scale with NIS closest to 1"; "Kalman filter: R scale with NIS closest to 1"; ...
     "Kalman filter, data Q and R: NIS on the real run"; ...
     "ARX1 samples: unstable"; "ARX1 samples: fit vs ARX1, 2.5 %"; "ARX1 samples: fit vs ARX1, median"; ...
     "ARX1 samples: DC ratio, 2.5 %"; "ARX1 samples: DC ratio, 97.5 %"];
-value = [lam; to_deg*std(v); to_deg*std(v_lf); to_deg*std(v_hf); sigma_d; R_v; ...
+value = [lam; to_deg*std(v); to_deg*std(v_lf); to_deg*std(v_hf); sigma_d; sigma_d_upper; R_v; ...
     to_deg*std(y_mod); to_deg*std(y_now); to_deg*std(c_lf); to_deg*std(c_hf); ...
     Q_kf_scale; R_kf_scale; kf.NIS(kf.Q_scale == 1 & kf.R_scale == 1); ...
     nnz(~s1.stable); pf(1); pf(2); pd(1); pd(3)];
-unit = ["rad^2"; "deg"; "deg"; "deg"; "PWM"; "rad^2"; "deg"; "deg"; "deg"; "deg"; ...
+unit = ["rad^2"; "deg"; "deg"; "deg"; "PWM"; "PWM"; "rad^2"; "deg"; "deg"; "deg"; "deg"; ...
     "-"; "-"; "-"; "count"; "%"; "%"; "-"; "-"];
 T = table(quantity, value, unit);
 disp(T);
@@ -233,16 +259,18 @@ blue = [0.145 0.490 0.878];  orange = [0.957 0.447 0.188];
 ax = nexttile(tl);  hold(ax, 'on');  set(ax, 'XScale', 'log', 'YScale', 'log');
 w  = 2*pi*f*Ts;
 S_mod = 2*Ts*(sigma_d^2*abs(G).^2 + R_v);
+S_up  = 2*Ts*(sigma_d_upper^2*abs(G).^2 + R_v);
 S_now = 2*Ts*(16*Q_now*abs(freq_arx(a, 1, w)).^2 + R_now);   % 16 states, each w_i -> y as q^-i/A
 k = f > 0;
 plot(ax, f(k), Pv(k), '-', 'Color', grey, 'LineWidth', 0.8);
 plot(ax, f(k), S_mod(k), '-', 'Color', blue, 'LineWidth', 1.1);
+plot(ax, f(k), S_up(k), ':', 'Color', blue, 'LineWidth', 1.1);
 plot(ax, f(k), S_now(k), '--', 'Color', orange, 'LineWidth', 1.1);
 xline(ax, f_band, ':', 'Color', ink);
 xlim(ax, [0.05 50]);  ylim(ax, [1e-8 1e-2]);   % the rig's dips at 10, 20, 30, 40 Hz are the zeros of the 10-tap MA filter
 xlabel(ax, 'Frequency [Hz]');  ylabel(ax, 'PSD of the disturbance [rad^2/Hz]');
 title(ax, '(a) Disturbance on the validation run', 'FontWeight', 'normal');
-legend(ax, {'Rig (y - ARX1 simulation)', 'Noise model from data', 'Today''s simulation'}, ...
+legend(ax, {'Rig (y - ARX1 simulation)', 'Noise model from data', 'Upper bound (all of v as noise)', 'Today''s simulation'}, ...
     'Location', 'southwest', 'Box', 'off');
 
 ax = nexttile(tl);  hold(ax, 'on');
@@ -368,6 +396,21 @@ function [nis, rms_innov, rms_pred] = kf_check(A, B, C, Q, R, u, y, k_pred, n_bu
         err(i) = y(k0+k_pred) - C*x;
     end
     rms_pred = sqrt(mean(err.^2));
+end
+
+function C = coh_welch(x, y, nseg)
+    % Magnitude-squared coherence of x and y, same segments as psd_welch.
+    % With few segments it is biased up (about 1/segments for unrelated x, y).
+    x = x(:) - mean(x);  y = y(:) - mean(y);
+    w = 0.5 - 0.5*cos(2*pi*(0:nseg-1).'/(nseg-1));
+    starts = 1 : nseg/2 : numel(x) - nseg + 1;
+    Sxx = zeros(nseg, 1);  Syy = Sxx;  Sxy = Sxx;
+    for s = starts
+        X = fft(w .* x(s:s+nseg-1));  Y = fft(w .* y(s:s+nseg-1));
+        Sxx = Sxx + abs(X).^2;  Syy = Syy + abs(Y).^2;  Sxy = Sxy + conj(X) .* Y;
+    end
+    C = abs(Sxy).^2 ./ (Sxx .* Syy);
+    C = C(1:nseg/2+1);
 end
 
 function [f, P] = psd_welch(x, Ts, nseg)

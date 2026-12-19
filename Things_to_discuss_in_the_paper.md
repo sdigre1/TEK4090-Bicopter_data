@@ -3,42 +3,67 @@
 Points to bring up in the paper. Add a new section for each point: what we
 saw, where the numbers come from, and what the paper should say.
 
-## 1. The model-quality ladder is mostly a gain ladder
+## 1. What the model-quality ladder changes in the model
 
-*Added 19 Dec 2026. Source: `1_ARX_identification/ARX_ladder_summary.csv`
-(step 1) and Fig. 6 of `2_ARX_quality_models/Compare_ARX_Models.m`.*
+*Added 19 Dec 2026, rewritten the same day for the +-15 runs. Source:
+`1_ARX_identification/ARX_ladder_summary.csv` (step 1),
+`2_ARX_quality_models/figures/ARX_ladder_levels.csv` and
+`ARX_comparison_metrics.csv` (step 2).*
 
 **What we see.** We degrade the models by adding white noise to the measured
-angle before the ARX fit. The added noise does not just make the models
-randomly wrong. It biases them in one direction. Every degraded model
-underestimates the DC gain and has a faster dominant pole than ARX1, and
-the bias grows steadily with the noise level:
+angle before the ARX fit. With the +-15 data, small amounts of noise change
+the shape of the response, and only larger amounts change the gain:
 
-| Added noise / std(y) | 0 (ARX1) | 0.5 | 1.0 | 1.5 | 2.0 | 3.0 |
-|---|---|---|---|---|---|---|
-| Fit vs ARX1 [%], mean of 5 seeds | 100 | 87.9 | 71.7 | 57.2 | 45.9 | 31.3 |
-| DC gain / DC gain of ARX1 | 1.00 | 0.86 | 0.68 | 0.54 | 0.44 | 0.34 |
-| Dominant time constant [s] | 0.54 | 0.45 | 0.34 | 0.26 | 0.20 | 0.13 |
+| Added noise / std(y) | 0 (ARX1) | 0.5 | 0.63 (ARX2) | 1.0 | 1.5 | 1.82 (ARX3) | 2.0 | 3.0 |
+|---|---|---|---|---|---|---|---|---|
+| Fit vs ARX1 [%] | 100 | 73.0 | 69.1 | 63.4 | 55.6 | 50.3 | 46.9 | 32.9 |
+| DC gain / DC gain of ARX1 | 1.00 | 1.05 | 1.05 | 0.90 | 0.71 | 0.61 | 0.57 | 0.41 |
+| Dominant time constant [s] | 0.26 | 0.32 | 0.36 | 0.34 | 0.27 | 0.26 | 0.21 | 0.13 |
 
-The noisier models also ring for about the first 0.2 s of a step response,
-because the noise also corrupts the high-frequency part of the model.
+Ladder levels are means over 5 noise seeds; ARX2 and ARX3 are the saved
+models (one seed each).
 
-**Why.** This is the known bias of least-squares ARX when the output is
-noisy. The noisy past outputs act as regressors with errors in them, so the
-AR coefficients shrink toward zero. The result is poles closer to the
-origin (faster) and a smaller static gain.
+- **Up to about 0.75 x std(y)** (fit 67 % or more) the gain stays right (DC
+  ratio 1.0-1.05, single seeds up to 1.14). What changes is the shape.
+  ARX1's slowest poles are a lightly damped complex pair (0.961 +- 0.041j),
+  which gives an overshoot of about 6 % at 0.8 s (for a +15 PWM step: peak
+  -14.9 deg, final -14.1 deg). The noisier models replace this pair with one
+  slower real pole (0.32-0.36 s) and no overshoot. ARX2 is in this part.
+- **From about 1 x std(y)** the gain falls steadily (DC ratio 0.90 to 0.41)
+  and the dominant pole gets faster (0.34 s to 0.13 s). This is the known
+  bias of least-squares ARX with a noisy output: the noisy past outputs act
+  as regressors with errors in them, so the AR coefficients shrink toward
+  zero. ARX3 (DC ratio 0.61) is in this part.
+- **High frequencies.** Above about 3 Hz, outside the excited band
+  (0-1.67 Hz), ARX2 and ARX3 have 15-30 dB more gain than ARX1. Their step
+  responses also start with a short upward spike in the first 0.15 s
+  (ARX1 +0.4 deg, ARX2 +1.8 deg, ARX3 +3.8 deg), from a real zero
+  outside the unit circle (ARX1 at 1.20, ARX2 1.15, ARX3 1.07; the closer to
+  1, the larger the spike). This part of the models is fitted noise, not
+  physics.
+- With the +-7 data the ladder was a pure gain ladder (DC ratio 0.86 already
+  at 0.5 x std(y), time constant 0.54 s to 0.13 s). The larger test signal
+  made ARX1 more accurate, so small amounts of noise now mostly blur the
+  dynamics instead of shrinking the gain.
 
 **What the paper should say.**
+- "Fit vs ARX1" mixes two kinds of model error. ARX2 has the right gain but
+  the wrong damping and speed; ARX3 has a gain about 40 % too low. Report
+  the DC-gain ratio (kappa in Sec. II) next to the fit.
+- In a jam the controller runs open loop on its own model. A wrong gain then
+  gives a lasting offset, while a wrong time constant or damping mostly gives
+  a transient error. So expect holdover time to follow the gain error more
+  closely than the fit. T_h against fit may well be flat between about 65
+  and 75 % fit, and drop where the gain starts to fall.
 - RQ2 ("does holdover depend on model quality?") is answered for this kind
-  of model error: mainly an underestimated gain and too-fast dynamics, plus
-  some high-frequency error. It says little about other error types, such
-  as an overestimated gain, a wrong delay or unmodelled resonances.
-- The x-axis "fit vs ARX1" therefore moves together with the DC-gain ratio
-  (kappa in Sec. II). Show or mention both, so readers can see that the fit
-  mostly stands for gain mismatch here.
-- An underestimated gain changes how the controller acts: it asks for more
-  input than needed (we already saw larger post-jam inputs with ARX3). This
-  is the most likely way model quality affects holdover time.
+  of model error: changed damping and speed, a too-low gain, and extra
+  high-frequency gain. It says little about an over-estimated gain, a wrong
+  delay or unmodelled resonances. The parameter samples of point 4 can cover
+  some of that.
+- An under-estimated gain makes the controller ask for more input than
+  needed (we already saw larger post-jam inputs with ARX3). The extra
+  high-frequency gain and the initial spike limit how hard LQG and MPC can
+  be tuned on ARX2 and ARX3.
 - The added noise is only a tool for degrading the model. It is not a
   physical measurement noise. Its level (0.25-3 x std(y)) should not be
   compared with the sensor noise.
@@ -47,6 +72,9 @@ origin (faster) and a smaller static gain.
 
 *Added 19 Dec 2026. Source: `3_Parameter_estimation/step3_summary.csv` and
 Fig. (a) of `3_Parameter_estimation/Estimate_noise_and_uncertainty.m`.*
+
+*These numbers are from the +-7 runs and will be updated once step 3 has
+been rerun on the +-15 data.*
 
 **What we see.** On the validation run, the part of the measured angle that
 ARX1 does not explain (y minus the ARX1 simulation) has a std of 2.30 deg.
@@ -81,6 +109,9 @@ white noise, so this is a stated simplification.
 
 *Added 19 Dec 2026. Source: `3_Parameter_estimation/step3_kalman_check.csv`.*
 
+*These numbers are from the +-7 runs and will be updated once step 3 has
+been rerun on the +-15 data.*
+
 **What we see.** We ran the Kalman filter with ARX1 on the real validation
 run for 15 combinations of Q and R, and with the filter used in the code
 today (Q = 1e-4 I, R = 3e-4). Then we let it predict 50 steps (0.5 s)
@@ -106,6 +137,9 @@ model with the plant disturbance switched off during the jam (same seeds).
 
 *Added 19 Dec 2026. Source: `3_Parameter_estimation/ARX_samples.mat` and
 Fig. (b) of `Estimate_noise_and_uncertainty.m`.*
+
+*These numbers are from the +-7 runs and will be updated once step 3 has
+been rerun on the +-15 data.*
 
 **What we see.** We drew 200 plants from each model's parameter covariance
 (least squares) and scored them like the ladder (fit vs ARX1 on a fresh

@@ -50,7 +50,7 @@ t_show  = [10 20];      % time window shown in Fig. 4 [s]; the fits use the whol
 band    = 'minmax';     % ensemble band: 'minmax' over the seeds, or 'std' (saved model +- n_std*std)
 n_std   = 2;
 pz_lim  = 1.5;          % half-width of the pole-zero panels
-pz_zoom = [0.93 1.17 -0.06 0.06];   % zoom near z = 1: [Re_min Re_max Im_min Im_max], holds the slowest
+pz_zoom = [0.93 1.25 -0.06 0.06];   % zoom near z = 1: [Re_min Re_max Im_min Im_max], holds the slowest
                         % pole and the non-minimum-phase zero of every model (all on the real axis)
 to_deg  = 180/pi;       % angles are plotted in degrees
 
@@ -266,7 +266,7 @@ for i = 1:4
             zz = Rep.(nm).zeros;
             n_out = nnz(real(zz) < lim(1) | real(zz) > lim(2) | imag(zz) < lim(3) | imag(zz) > lim(4));
             if n_out > 0
-                text(ax, 0.97, 0.05, sprintf('%d zero(s) outside', n_out), ...
+                text(ax, 0.97, 0.05, sprintf('%d zero(s) off the plot', n_out), ...
                     'Units', 'normalized', 'HorizontalAlignment', 'right');
             end
         end
