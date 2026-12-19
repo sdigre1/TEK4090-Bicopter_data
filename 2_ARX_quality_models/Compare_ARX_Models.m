@@ -271,7 +271,11 @@ for i = 1:4
             end
         end
     end
-    if i <= 3, set(ax, 'DataAspectRatio', [1 1 1]); end   % the zoom is stretched vertically
+    if i <= 3
+        set(ax, 'DataAspectRatio', [1 1 1]);
+    else                                % zoom: square box like the others, data stretched vertically
+        set(ax, 'PlotBoxAspectRatio', [1 1 1]);
+    end
     axis(ax, lim);
     xlabel(ax, 'Re z');
     if i == 1
@@ -353,6 +357,7 @@ if show_native_compare
     G = struct();
     for i = 1:3, G.(names{i}) = make_idpoly(M.(names{i}).a, M.(names{i}).b, Ts); end
     fig5 = figure('Name', 'compare(z_val, G1, G2, G3, Inf)', 'Color', 'w');
+    light_theme(fig5);
     compare(z_val, G.ARX1, G.ARX2, G.ARX3, Inf);
     if save_figs, exportgraphics(fig5, fullfile(out_dir, 'ARX_compare_native.png'), 'Resolution', png_dpi); end
 end
@@ -560,14 +565,32 @@ end
 function fig = new_fig(name, w, h)
     fig = figure('Name', name, 'Color', 'w', 'Units', 'inches');
     fig.Position(3:4) = [w h];
+    light_theme(fig);
+end
+
+function light_theme(fig)
+    % Paper figures are always light, also when MATLAB uses its dark theme
+    % (R2025a and newer). Older releases have no theme(): nothing to do.
+    try
+        theme(fig, 'light');
+    catch
+    end
 end
 
 function style_fig(fig, font, fs)
+    ink = [0.15 0.15 0.15];               % text and axis colour, fixed so a dark theme cannot change it
+    set(fig, 'Color', 'w');
     set(findall(fig, '-property', 'FontName'), 'FontName', font);
     set(findall(fig, '-property', 'FontSize'), 'FontSize', fs);
     ax = findall(fig, 'Type', 'axes');
     set(ax, 'Box', 'on', 'LineWidth', 0.5, 'XGrid', 'on', 'YGrid', 'on', ...
-        'GridAlpha', 0.12, 'MinorGridAlpha', 0.06, 'Layer', 'top', 'TickLength', [0.015 0.015]);
+        'GridAlpha', 0.12, 'MinorGridAlpha', 0.06, 'Layer', 'top', 'TickLength', [0.015 0.015], ...
+        'Color', 'w', 'XColor', ink, 'YColor', ink, 'GridColor', ink, 'MinorGridColor', ink);
+    for a = ax(:).'
+        set([a.Title a.XLabel a.YLabel], 'Color', ink);
+    end
+    set(findall(fig, 'Type', 'text'), 'Color', ink);
+    set(findall(fig, 'Type', 'legend'), 'Color', 'w', 'TextColor', ink);
 end
 
 function save_fig(fig, out_dir, name, do_save, dpi)
