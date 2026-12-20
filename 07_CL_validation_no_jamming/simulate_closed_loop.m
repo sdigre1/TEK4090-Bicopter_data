@@ -24,7 +24,14 @@ rng(Seed);
 
 root = fileparts(fileparts(mfilename('fullpath')));   % repo root
 
-model = load(fullfile(root,'01_ARX_identification',[model_name '.mat']));
+% model_name: a name in 01_ARX_identification (e.g. 'ARX1'), or a struct with
+% A, B, C, D, Ts and name (e.g. one row of ARX_ladder.mat, step 10)
+if isstruct(model_name)
+    model = model_name;
+    model_name = char(string(model.name));
+else
+    model = load(fullfile(root,'01_ARX_identification',[char(model_name) '.mat']));
+end
 
 A = model.A;
 B = model.B;

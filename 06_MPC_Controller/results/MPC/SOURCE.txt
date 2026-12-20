@@ -1,0 +1,1 @@
+Copied from run_261220_004800 (the run the controller/filter settings come from, 20 Dec 2026). The run_* folders themselves are not on GitHub (.gitignore).

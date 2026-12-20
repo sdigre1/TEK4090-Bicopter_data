@@ -1,18 +1,25 @@
 # Step 10: Holdover time and model uncertainty
 
-- `calculate_holdover_time.m`: time from jam start to the first angle-limit
-  (|theta| > 0.3 rad), input, numerical or solver failure. Called by
-  `07_CL_validation_no_jamming/run_comparison.m`.
-- `results/`: `run_comparison.m` saves its jamming runs (`run_jamming = true`)
-  here. `MPC_vs_LQG_response/` and `MPC_vs_LQG_holdover_time_summary.png` are
-  the plots of the MPC vs LQG jamming experiment (19 Dec 2026).
+- `calculate_holdover_time.m`: constraint holdover, the time from jam start to
+  the first angle-limit (|theta| > 0.3 rad), input, numerical or solver
+  failure; censored at the end of the run.
+- `calculate_drift_holdover.m`: drift holdover, the time from jam start until
+  the jammed angle is more than delta from its unjammed twin (same seed and
+  noise).
+- `run_ladder_holdover.m`: propagates the identification uncertainty. Every
+  model of `01_ARX_identification/ARX_ladder.mat` (ARX1 + 10 noise levels x 5
+  identification seeds = 51 models) runs jammed (predictor) and unjammed with
+  ARX1 as the plant. Reports, per noise level: estimation error during the jam
+  (mean and 5-95 %), drift, constraint failures in the jam, failures the
+  unjammed twin also has (not caused by the jam), and holdover times. Saves
+  `results/ladder_holdover.mat`, `_runs.csv` and `ladder_holdover.png`. LQG
+  only by default (about 2 min); add `'MPC'` to `controllers` for both (slow).
+- `results/`: `08_Jamming/run_jamming_comparison.m` saves its runs here
+  (`jamming_comparison*`).
 
-To do:
-
-- The holdover criterion agreed for the paper (Section III): also fail when
-  |r - theta| > delta, with delta = 3 x the unjammed ARX1 RMS tracking error;
-  T_h = 0 when already outside at jam start; censored at 15 s.
-- `simulate_closed_loop.m` clamps u to +-7 before it checks u, so the input
-  check can never fire. Check `u_requested` if the input limit should count.
-- Propagate model uncertainty with `01_ARX_identification/ARX2_ensemble.mat` and
-  `ARX3_ensemble.mat` (no script uses them yet) or the step 3 covariance.
+Notes:
+- The input check uses the clipped u (+-15), so it never fires on its own;
+  saturation is reported separately in steps 7-9.
+- The corridor criterion |r - theta| > delta from the 18 Dec plan is replaced
+  by the drift from the unjammed twin (19 Dec), because without integral action
+  the unjammed loop already has a model-dependent offset.

@@ -17,15 +17,16 @@ One folder per step of the project plan. Status as of 20 Dec 2026. Run order: [`
 | 0 Collect I/O data | [`00_Collect_IO_data/`](00_Collect_IO_data/) | Raw open-loop rig runs (ID and VAL), plotting script, run log | Done |
 | 1 System identification (ARX) | [`01_ARX_identification/`](01_ARX_identification/) | `Run_Bicopter_ARX_Models.mlx`: rig runs, ARX1, ARX2/ARX3, export to state space. Writes the models here (see below) | Done |
 | 2 Models of different quality, ARX to state space | [`02_ARX_quality_models/`](02_ARX_quality_models/) | `Compare_ARX_Models.m` and its figures. The models are in `01_ARX_identification/`; the state-space export is `export_arx` in the step 1 script | Done |
-| 3 Parameter estimation | [`03_Parameter_estimation/`](03_Parameter_estimation/) | `Estimate_noise_and_uncertainty.m`: noise levels from the rig data, Kalman filter Q and R, parameter uncertainty of ARX1-ARX3 | In progress |
-| 4 Kalman filter | [`04_Kalman_Filter/`](04_Kalman_Filter/) | `Kalman_Filter_Predictor.m`, `Test_Kalman_Filter.m` (the filters without jamming), `tune_kalman_filter.m` and results. Noise from step 3 (`noise_settings.m`) | In progress (rerun with the rig noise) |
-| 5 LQG controller | [`05_LQG_Controller/`](05_LQG_Controller/) | `create_lqg.m`, `tune_lqr.m` | In progress (rerun with the rig noise) |
-| 6 MPC | [`06_MPC_Controller/`](06_MPC_Controller/) | `create_mpc.m`, test and tuning scripts, tuning results | Done (simulation, old noise) |
-| 7 Closed loop without attacks | [`07_CL_validation_no_jamming/`](07_CL_validation_no_jamming/) | `simulate_closed_loop.m`, `validate_closed_loop.m`, `run_comparison.m`, nominal results | Done (simulation, old noise) |
-| 8 Jamming | [`08_Jamming/`](08_Jamming/) | `jamming_mask.m` (used by every script that jams), `Test_Kalman_Filter_Jam.m` (open-loop filter test in a jam). Closed-loop jamming runs in `simulate_closed_loop.m` | Partial |
+| 3 Parameter estimation | [`03_Parameter_estimation/`](03_Parameter_estimation/) | `Estimate_noise_and_uncertainty.m`: noise levels from the rig data, Kalman filter Q and R, parameter uncertainty of ARX1-ARX3 | Done |
+| 4 Kalman filter | [`04_Kalman_Filter/`](04_Kalman_Filter/) | `Kalman_Filter_Predictor.m`, `Test_Kalman_Filter.m` (the filters without jamming), `tune_kalman_filter.m` and results. Noise from step 3 (`noise_settings.m`). Current tuning summary in `results/KF/` | Done |
+| 5 LQG controller | [`05_LQG_Controller/`](05_LQG_Controller/) | `create_lqg.m`, `tune_lqr.m`. Current tuning summary in `results/LQR/` (R = 3e-4) | Done |
+| 6 MPC | [`06_MPC_Controller/`](06_MPC_Controller/) | `create_mpc.m`, `tune_mpc.m`, `refine_mpc_tuning.m`. Current tuning summary in `results/MPC/` (rate weight 0.3). `test_mpc*.m` and `results/MPC_tuning/` are from the old noise | Done |
+| 7 Closed loop without attacks | [`07_CL_validation_no_jamming/`](07_CL_validation_no_jamming/) | `simulate_closed_loop.m`, `validate_closed_loop.m`, `run_comparison.m`, `reference_path.m`, nominal results (±5 deg steps, 20 Dec) | Done |
+| 8 Jamming | [`08_Jamming/`](08_Jamming/) | `jamming_mask.m` (used by every script that jams), `Test_Kalman_Filter_Jam.m` (open-loop filter test in a jam). `run_jamming_comparison.m` (closed loop, jam from 5 s, results in `10_Holdover_time_uncertainty/results/`) | Done (simulation) |
 | 8.5 Jamming on the rig | [`08.5_Jamming_Hardware/`](08.5_Jamming_Hardware/) | LQG with the angle jammed on the rig: `make_hw_lqg.m`, `Bicopter_LQG_jam.slx` (edited copy of `Bicopter_ClosedLoop_SS.slx`), `run_hw_jam_test.m` | Ready, not tested on the rig |
-| 9 Model-based holdover and baseline estimator | [`09_Holdover_and_baseline/`](09_Holdover_and_baseline/) | `run_baseline_comparison.m`: Kalman predictor against a hold-last-measurement baseline (`simulate_closed_loop(..., "hold")`) | In progress |
-| 10 Holdover time, model uncertainty | [`10_Holdover_time_uncertainty/`](10_Holdover_time_uncertainty/) | `calculate_holdover_time.m`, jamming results | Partial |
+| 8.5 bonus: MPC on the rig | [`08.5_Jamming_Hardware_MPC_as_bonus/`](08.5_Jamming_Hardware_MPC_as_bonus/) | MPC and Kalman filter on the PC over WiFi, board holds u: `Bicopter_MPC_pc.slx` (edited copy of `Bicopter_ClosedLoop_SS.slx`), `run_hw_mpc_test.m` | Ready, not tested on the rig |
+| 9 Model-based holdover and baseline estimator | [`09_Holdover_and_baseline/`](09_Holdover_and_baseline/) | `run_baseline_comparison.m`: Kalman predictor against a hold-last-measurement baseline (`simulate_closed_loop(..., "hold")`) | Done (simulation) |
+| 10 Holdover time, model uncertainty | [`10_Holdover_time_uncertainty/`](10_Holdover_time_uncertainty/) | `calculate_holdover_time.m`, `calculate_drift_holdover.m`, `run_ladder_holdover.m` (holdover over the 51-model ladder), jamming results | In progress |
 
 The identified models live in step 1's folder,
 [`01_ARX_identification/`](01_ARX_identification/): `ARX1.mat`-`ARX3.mat`

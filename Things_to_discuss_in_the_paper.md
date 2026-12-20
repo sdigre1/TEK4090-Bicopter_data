@@ -129,11 +129,11 @@ ahead without measurements, as in a jam.
 - The reason is point 2: the residual is mostly ARX1's model error in the
   0.3-1.67 Hz band, which changes within a fraction of a second, so a
   correct state estimate at the start of a jam does not help for long.
-- NIS (should be 1): with sigma_d = 31.7 PWM the filter is too cautious
-  (NIS 0.38 at data Q and R); NIS is about 1 at Q x 0.1, that is at an
-  effective sigma_d of about 10 PWM. This agrees with the disturbance-only
-  value of about 15 PWM in point 2. Today's filter (Q = 1e-4 I, R = 3e-4)
-  has NIS 0.17.
+- NIS (should be 1), with sigma_d = 14.9 PWM and R_v from step 3: 0.75 at
+  the data Q and R, closest to 1 (0.87) at Q x 3, R x 0.3. On the real rig the
+  filter must trust the measurement more, because ARX1's model error acts as
+  extra process noise; these are the rig scales of item 5. (The old filter,
+  Q = 1e-4 I and R = 3e-4, had NIS 0.17; it is no longer used.)
 
 **What the paper should say.**
 - On the hardware, holdover is limited by ARX1's model error after a few
@@ -238,3 +238,76 @@ margin, or a loop that relies on feedback (e.g. integral action against a
 constant offset). On the rig every model is imperfect and the residual at
 0.3-1.67 Hz is about twice the simulated one (step 3, item 2), so the hardware
 jam test is where a model effect could still appear.
+
+## 7. Model-based holdover against a hold-last-measurement baseline (step 9)
+
+Step 9 (20 Dec, same runs as step 8, jam 5-20 s, 30 seeds). The baseline feeds
+the Kalman filter the last angle measured before the jam as if it were new.
+
+- No constraint failure with either estimator: constraint holdover >= 15 s
+  (censored) for every model and controller, even with the naive baseline.
+  The constraints are kept by the stable plant, not by the estimator.
+- Estimation error during the jam (mean over seeds, LQG / MPC almost equal):
+  predictor 2.1 / 2.2 / 2.9 deg for ARX1 / ARX2 / ARX3, baseline 4.7-4.9 /
+  5.1-6.0 / 6.9-7.1 deg. The model-based predictor halves the error for every
+  model, even ARX3.
+- This is where model quality shows: with the predictor, ARX3's error is
+  0.8 deg larger than ARX1's in 30 of 30 seeds (paired), ARX2's 0.1 deg larger
+  in 23-25 of 30. The seed spread is small (sd 0.24-0.33 deg).
+- Drift from the unjammed twin: the baseline roughly doubles it (median largest
+  gap LQG 0.5 -> 0.9 deg, MPC 1.0 -> 1.8 deg with ARX1). Worst case ARX2 MPC
+  with the baseline: 4.4 deg, crossing 4 deg after a median 8 s. MPC loses more
+  than LQG because it uses more feedback. Drift does not order with model fit
+  (ARX2 drifts most, ARX3 least); it follows how much feedback each loop uses.
+- Tracking RMSE changes little (at most +0.5 deg, ARX2 MPC with the baseline).
+
+For the paper: in simulation, holdover in the sense of the research question
+(stable and within constraints) is unbounded for this stable plant and does
+not depend on model quality. Model quality sets how fast the state estimate
+degrades during the jam and the tracking offset; the model-based predictor
+beats the baseline by a factor of about 2 in estimation error for all models.
+
+## 8. Holdover over the whole model ladder (step 10, uncertainty propagation)
+
+Step 10 (20 Dec, LQG, 51 ladder models = ARX1 + 10 noise levels x 5
+identification seeds, 10 noise seeds each, jam 5-20 s, plant ARX1).
+
+- Estimation error during the jam grows steadily as the model gets worse:
+  2.19 deg (ARX1) -> 2.40 (fit 63 %) -> 2.94 (51 %) -> 3.28 (47 %) -> 4.07
+  (39 %) -> 4.89 deg (33 %). Correlation over the 51 models: -0.83 with fit,
+  0.89 with |DC ratio - 1|. The gain error explains it better than the fit.
+  The spread (5-95 % over models and seeds) widens from 1.9-2.6 deg at the top
+  to 3.1-6.8 deg at the bottom: the uncertainty grows with the model error.
+- Constraint holdover is >= 15 s (censored) for every run with fit >= 47 %
+  (DC ratio >= 0.57).
+- Below that (noise 2.5x and 3x, fit 33-39 %, DC 0.41-0.47) the limit is
+  broken, but the jam is not the cause. 6 and 13 of 50 runs break it before the
+  jam (the unjammed twin is identical up to then). Of the runs still within
+  limits at the jam (44 and 37), 6 and 13 break it during the jam, and the
+  unjammed twin breaks it in 9 and 13. Only 2 of the 510 runs break the limit
+  because of the jam (L45 seed 309 after 1.3 s, L50 seed 302 after 12.7 s,
+  both within 0.6 deg of the twin's peak), and in 5 runs the jam avoids a
+  failure that the twin has.
+- Drift from the twin stays small (median largest gap 0.3-1.3 deg); 1 deg is
+  crossed within the run only at the worst level (median 2.9 s).
+
+For the paper: holdover in the sense of the research question does depend on
+model quality, but only through the unjammed loop. A model with a gain error
+above about 50 % puts the loop at the angle limit with or without the jam, so
+holdover is short because there was no margin to start with. The jam itself
+changes the outcome in less than 1 % of runs. What the jam does degrade, in a
+model-dependent way, is the state estimate.
+
+MPC on the same ladder (20 Dec, 10 seeds) gives the same picture:
+- Estimation error in the jam is the same as with LQG (same filter): 2.19 ->
+  4.76 deg, correlation -0.84 with fit, 0.89 with |DC ratio - 1|.
+- No limit broken for fit >= 47 % except one run at noise 2x (L40 seed 308).
+  Jam-caused failures: 4 of 510 MPC runs (LQG: 2), jam-avoided: 3 (LQG: 5).
+  In all six jam-caused cases the jammed peak is 17.19-17.46 deg against the
+  17.19 deg limit and the twin's peak is 16.3-17.1 deg: borderline runs that
+  the jam tips over by a few tenths of a degree.
+- MPC drifts more from its twin than LQG (median largest gap 0.8-2.0 deg
+  against 0.3-1.3), because it uses more feedback. Drift is largest for the
+  models with DC ratio near 1 or above (more feedback gain) and smallest at
+  DC ratio 0.5-0.6, so it reflects how much the loop leans on the measurement,
+  not model quality.

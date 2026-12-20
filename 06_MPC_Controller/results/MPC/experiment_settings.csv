@@ -1,0 +1,2 @@
+Ts,Tsim,amplitude,frequency,uMax,thetaMax,Np,Nc,outputWeight,mvWeight,sigma_d,R_v,boundTol,slackTol,zeroOutputRMSE
+0.01,20,0.0872664625997165,NaN,15,0.3,50,10,5,0,14.8631979326757,0.00120419846958123,1e-06,1e-08,2.82412477866774

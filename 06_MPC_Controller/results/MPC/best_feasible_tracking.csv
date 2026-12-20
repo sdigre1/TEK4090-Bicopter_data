@@ -1,0 +1,2 @@
+OutputWeight,RateWeight,Trials,Failures,SolverFailures,MeanTrackingRMSE_deg,WorstModelMeanRMSE_deg,WorstRunRMSE_deg,MaxTrackingError_deg,MeanEstimationRMSE_deg,MeanRMSControl,MeanRMSDeltaU,MaxInput,InputBoundSamples,InputViolations,AngleViolations,SlackSamples,Feasible,NoBoundContacts
+5,0.01,30,0,0,2.85102341947522,3.42174660254589,4.08172542117984,15.7397010624132,1.3143377900085,5.8437971852858,2.503034883223,15,1938,0,0,0,1,0

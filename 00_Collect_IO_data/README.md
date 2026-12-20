@@ -20,14 +20,19 @@ do the ID and VAL runs back to back on the same charge.
 
 | Run | Used for | Recorded | Samples | Input |
 |---|---|---|---|---|
-| `openloop_ID_20261218_193336` | Identification of ARX1-ARX3 | 18 Dec 2026, 19:33 | 4000 (40 s) | RBS ±7, seed 1 |
-| `openloop_VAL_20261218_193418` | Validation | 18 Dec 2026, 19:34 | 4000 (40 s) | RBS ±7, seed 2 |
+| `openloop_SPIN_20261219_182000` | Spin-up check (both motors move) | 19 Dec 2026, 18:20 | 1500 (15 s) | 0, +15, 0, -15, 0 |
+| `openloop_ID_20261219_182410` | Identification of ARX1-ARX3 (current models) | 19 Dec 2026, 18:24 | 4000 (40 s) | RBS ±15, seed 1 |
+| `openloop_VAL_20261219_182546` | Validation | 19 Dec 2026, 18:25 | 4000 (40 s) | RBS ±15, seed 2 |
 
-Both runs: Ts = 0.01 s, `Bicopter_OpenLoop.slx` deployed over WiFi, motor PWMs
-80+u and 80-u, RBS band 0-1.67 Hz. The logged angle is asin(acc/9.807) from the
-accelerometer, through the 10-tap moving average inside the Simulink model.
-Recorded with `01_ARX_identification/Run_Bicopter_ARX_Models.mlx`
-(`data_source = "hardware"`). Zero level 80.
+All three: Ts = 0.01 s, `Bicopter_OpenLoop.slx` deployed over WiFi with
+Zero-level 90, motor PWMs 90+u and 90-u, RBS band 0-1.67 Hz. The logged angle
+is asin(acc/9.807) from the accelerometer, through the 10-tap moving average
+inside the Simulink model. Recorded with `Collect_IO_data.m`.
+
+The earlier ±7 runs (18 Dec, zero level 80, recorded with the step 1 live
+script) are in `archive/`; the models made from them are in
+`01_ARX_identification/archive/amp7/`. Nothing in the current pipeline uses
+them.
 
 CSV columns: `k` sample index, `t_s` time [s], `u` input [PWM counts around the
 zero level], `y_rad` angle [rad], `en` = 1 when a new input sample arrived

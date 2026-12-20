@@ -1,0 +1,2 @@
+R_lqr,Trials,Failures,MeanTrackingRMSE_deg,WorstModelMeanRMSE_deg,WorstRunRMSE_deg,MaxTrackingError_deg,MeanRMSControl,MaxAppliedInput,MaxRequestedInput,SaturationSamples,AngleViolations
+0.0003,60,0,2.97474348994209,3.52333361553922,4.33638375316473,16.0650334280994,3.91062300143723,10.4711808464939,10.4711808464939,0,0

@@ -3,7 +3,9 @@
 Only LQG runs on the rig. MPC needs a QP solve every 10 ms, too much for the
 Nano 33 IoT (48 MHz Cortex-M0+, no FPU), and the rig protocol is batch (the
 whole reference is sent first, the log comes back during the run), so MATLAB
-cannot run MPC in the loop either. MPC stays a simulation result.
+cannot run MPC in the loop either. A bonus setup with a new two-way
+protocol, where the PC solves the MPC every 10 ms, is in
+`08.5_Jamming_Hardware_MPC_as_bonus/`.
 
 Files:
 - `make_hw_lqg.m`: controller matrices `HW` for one model (same K and Nbar as

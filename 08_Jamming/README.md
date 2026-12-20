@@ -21,3 +21,8 @@ then runs prediction only (the model-based holdover of step 9).
 unjammed twin per run (two holdover measures). Step 9
 (`09_Holdover_and_baseline/run_baseline_comparison.m`) adds the baseline
 estimator (hold the last valid measurement) on the same plant, noise and jam.
+
+- `plot_paths.m`: for one seed (default 301), plots the reference path and the
+  true angle of ARX1-ARX3 with LQG and MPC, unjammed and jammed from 5 s, plus
+  the jammed filter's estimate. Simulates the 12 runs itself (about a minute)
+  and saves `figures/paths_seed<seed>.png/.pdf`.

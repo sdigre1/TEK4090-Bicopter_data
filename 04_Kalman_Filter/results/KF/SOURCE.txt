@@ -1,0 +1,1 @@
+Copied from run_261219_203201 (19 Dec 2026, rig noise). Sensitivity check only: the filters use the measured noise (q = 1, R = 1). The run_* folders themselves are not on GitHub (.gitignore).
