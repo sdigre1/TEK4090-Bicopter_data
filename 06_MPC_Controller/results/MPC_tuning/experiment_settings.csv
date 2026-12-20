@@ -1,2 +1,0 @@
-Ts,Tsim,amplitude,frequency,uMax,thetaMax,Np,Nc,outputWeight,mvWeight,qKF,rKF,qPlant,rSensor,boundTol,slackTol,zeroOutputRMSE
-0.01,20,0.0349065850398866,0.2,7,0.3,50,10,5,0,0.0001,0.0003,1e-05,0.0001,1e-06,1e-08,1.4138601415098
