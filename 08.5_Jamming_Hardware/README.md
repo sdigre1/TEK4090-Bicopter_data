@@ -15,7 +15,7 @@ Files:
   `C:\BICOPTER - TEK4090\Bicopter_Hardware_Experiments`, left untouched)
   with the changes below. Built and checked as a file only, not yet opened in
   Simulink (20 Dec).
-- `run_hw_jam_test.m`: one rig run per press of Run; sends the reference
+- `run_hw_lqg_test.m`: one rig run per press of Run; sends the reference
   (seeded +-5 deg steps, `reference_path.m`) with the jam coded in it
   (value r + 10 while jammed), logs, reconstructs the filter prediction
   offline, prints tracking, prediction error and constraint holdover, saves
@@ -40,7 +40,7 @@ Files:
 7. `u limit` (Saturation +-15) between `LQG_u` and `Bicopter`; the TCP log
    `Mux` gets u after the limit.
 8. TCP log unchanged ([angle, u, setpoint value, en]): the logged setpoint
-   value carries the jam code, `run_hw_jam_test.m` decodes it.
+   value carries the jam code, `run_hw_lqg_test.m` decodes it.
 
 The model still has the tutorial's WiFi network (Configuration Parameters >
 Hardware Implementation > Target hardware resources > WiFi properties). Set
@@ -50,11 +50,18 @@ pushing it to GitHub.
 
 ## Running
 
+0. Operating point (20 Dec): the battery moves the angle at u = 0 by several
+   degrees (+5.5 deg on a fresh set), and the LQG has no integral action. So
+   every run starts with 3 s at u = 0: 1.5 s to settle (sent value 30), then
+   1.5 s where the board averages the angle (value 50) and uses that mean as
+   y0 for the rest of the run. Blocks 160-178 in `Bicopter_LQG_jam.slx`
+   ("Cal: u = 0", "Cal: LQG in = 0", "y sum", "n sum", "y0 select").
+   `run_hw_lqg_test.m` stops with an error if the board runs an older build.
 1. `make_hw_lqg.m` with `model_name = "ARX1"` (puts `HW` in the workspace and
    moves Simulink's build folder to `C:\sl_build`, because the repo path is too
    long for the build files).
 2. Open `Bicopter_LQG_jam.slx`, set WiFi and COM port, Build, Deploy & Start
    (USB). Unplug USB, battery on, read the IP in the Diagnostic Viewer.
-3. `run_hw_jam_test.m` with that IP and `run_jam = false` (rig baseline),
+3. `run_hw_lqg_test.m` with that IP and `run_jam = false` (rig baseline),
    then `run_jam = true`, same seed. Keep clear of the propellers.
 4. Repeat 1-3 for ARX2 and ARX3 (the board carries one controller at a time).

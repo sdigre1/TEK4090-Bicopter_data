@@ -20,13 +20,17 @@ clc;
 
 %% Settings
 
-IPADRR     = '172.20.10.2';   % Arduino IP, read it in the Diagnostic Viewer
+IPADRR     = '172.20.10.12';   % Arduino IP, read it in the Diagnostic Viewer
 model_name = "ARX1";          % model used by the PC's filter and MPC
+
 seed       = 301;             % reference path (reference_path.m)
 run_jam    = true;            % false: same reference without jamming
 jam_start  = 10;              % [s] from the start of the reference
 T_run      = 25;              % [s] reference phase (15 s jammed)
-T_init     = 2;               % [s] before the reference: u = 0, filter settles
+T_init     = 3;               % [s] before the reference: u = 0 (calibration, filter settles)
+calibrate_y0 = true;          % true: operating point y0 = mean angle at u = 0 from
+                              % 1 to 2 s of this run (the battery moves it by
+                              % several deg); false: mean of the ID run (19 Dec)
 N_hold     = 1;               % MPC period in samples (1 = 10 ms)
 theta_max  = 0.3;             % [rad] angle limit around y0
 
@@ -47,6 +51,7 @@ Q  = NS.Q_kf(B);  R = NS.R_kf;
 [~, id_run] = fileparts(string(M.info.file_id));
 D_id = load(fullfile(root,'00_Collect_IO_data', id_run + ".mat"));
 y0 = mean(D_id.y);
+y0_id = y0;
 
 Al = A^N_hold;  Bl = zeros(nx,1);
 for i = 0:N_hold-1, Bl = Bl + A^i*B; end
@@ -105,6 +110,7 @@ pause(0.5); flush(tcp);
 write(tcp, single(0), 'single');             % first packet: motors on at u = 0
 
 x_hat = zeros(nx,1);  P = eye(nx);  j = 0;  j_sent = 0;  t0 = tic;
+n_cal = round([1 2]/Ts);                     % calibration window [samples]
 try
 while j < n
     % read one sample (blocking), then any others already waiting
@@ -116,8 +122,13 @@ while j < n
         if j > n, break; end
         y_abs(j) = Dk(1); u_app(j) = Dk(2); miss(j) = Dk(3); en(j) = Dk(4);
         t_pc(j) = toc(t0);
+        % Operating point from this run: mean angle at u = 0, 1 to 2 s
+        if calibrate_y0 && j == n_cal(2)
+            y0 = mean(y_abs(n_cal(1):n_cal(2)));
+            x_hat = zeros(nx,1);  P = eye(nx);       % filter starts here
+        end
         % Kalman filter on the 10 ms grid with the input the board applied
-        if j > 1
+        if j > 1 && (~calibrate_y0 || j > n_cal(2))
             [x_hat, P] = Kalman_Filter_Predictor(A, B, C, 0, Q, R, x_hat, P, ...
                 u_app(j-1), 0, y_abs(j) - y0, ~jam(j));
         end
@@ -151,6 +162,7 @@ catch err
     rethrow(err);
 end
 clear tcp                                    % no more packets: motors stop after 0.2 s
+meta.y0 = y0;  meta.y0_id = y0_id;  meta.calibrate_y0 = calibrate_y0;
 % raw log first, so an error in the analysis below loses nothing
 save(base + "_raw.mat", 'y_abs','u_app','miss','en','y_hat','u_sent','t_pc', ...
     'solve_ms','qp_fail','t','r','jam','j','meta','base');
@@ -159,6 +171,9 @@ save(base + "_raw.mat", 'y_abs','u_app','miss','en','y_hat','u_sent','t_pc', ...
 %% Results
 
 y = y_abs - y0;
+if calibrate_y0, y0_src = "measured at u = 0 in this run"; else, y0_src = "ID run"; end
+fprintf('\nOperating point y0 %.2f deg (%s); ID run value %.2f deg, difference %+.2f deg\n', ...
+    rad2deg(y0), y0_src, rad2deg(y0_id), rad2deg(y0 - y0_id));
 ok = en(:) >= 0 & ~isnan(y);
 ref = (1:n).' > n_init;
 k0 = find(jam, 1, 'first');

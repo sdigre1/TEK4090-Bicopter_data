@@ -24,9 +24,11 @@ clc;
 %% Settings
 
 IPADRR     = '172.20.10.2';   % Arduino IP, read it in the Diagnostic Viewer
-model_name = "ARX1";          % must be the model the board was built with
+model_name = "ARX3";          % must be the model the board was built with
 seed       = 301;             % reference path (reference_path.m)
+
 run_jam    = true;            % false: same reference without jamming
+
 jam_start  = 10;              % [s] (simulation: 5 s; here 10 s to let the motors settle)
 dur        = 2500;            % samples (25 s: 15 s jammed, as in the simulation)
 theta_max  = 0.3;             % [rad] angle limit around y0, as in the simulation
@@ -186,7 +188,8 @@ end
 T = table(t, r_dec, y_abs, y, y_hat, u, u_check, double(jam_log), en, ...
     'VariableNames', {'t_s','r_rad','y_abs_rad','y_rad','y_hat_rad','u','u_check','jam','en'});
 writetable(T, base + ".csv");
-meta.y0_measured = y0;  meta.y0_id = HW.y0;
+meta.y0_measured = y0;  meta.y0_id = HW.y0;
+
 save(base + ".mat", 'T', 'HW', 'meta');
 
 fig = figure('Color','w','Name',char(model_name + " rig jam test"));

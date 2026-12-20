@@ -311,3 +311,227 @@ MPC on the same ladder (20 Dec, 10 seeds) gives the same picture:
   models with DC ratio near 1 or above (more feedback gain) and smallest at
   DC ratio 0.5-0.6, so it reflects how much the loop leans on the measurement,
   not model quality.
+
+## 9. The battery on the rig: operating point and gain (step 8.5)
+
+The open-loop ID and VAL runs (19 Dec) were made back to back on one charge
+and detrended, so the ARX models describe deviations around that day's
+operating point (y0 = 14.09 deg at u = 0). The battery mainly set where that
+point was, not the identified dynamics. On the rig tests it adds two errors:
+- Offset: the angle at u = 0 moves with the charge. On the old set the arm sat
+  1.7-2.4 deg above y0 (20 Dec, about 12:40-13:10), drifting down by about
+  0.7 deg in 7 min; on the fresh set 5.5 deg above. The controllers have no
+  integral action, so this shows directly as tracking offset (mean error
+  -2 deg on the old set, -4.9 deg on the fresh one before the fix).
+- Gain: thrust per PWM changes with voltage. A fit of the closed-loop rig runs
+  gives about 0.87-0.89 x ARX1's gain (rough: closed-loop data, small u).
+
+What we did: from 20 Dec about 14:00 every rig run measures y0 itself at u = 0
+before the reference starts (LQG: on the board, mean over 1.5 s after 1.5 s
+settling; MPC: on the PC, mean over 1-2 s). Runs before that (ARX1 LQG 12:37 /
+12:44, ARX1 MPC 13:06 / 13:11) use the 19 Dec y0 and are not directly
+comparable with later runs.
+
+For the paper:
+- Say that the battery voltage was not logged, and that y0 was measured at the
+  start of each rig run.
+- ARX1 is "truth" only in simulation. On the rig, battery and nonlinearity add
+  model error for every model, ARX1 included.
+- Compare jammed and unjammed runs only in pairs made back to back on the same
+  battery, and keep each controller's rig series on one battery set.
+- A multimeter reading before and after each series (8.4 V full, stop near
+  7.0 V) is a cheap sentence for the methods section.
+
+## 10. First rig jam tests with ARX1 (step 8.5, 20 Dec, old battery, 19 Dec y0)
+
+Seed 301, jam from 10 s to 25 s (15 s), angle limit +-17.2 deg.
+- LQG on the board: tracking 3.5-4.1 deg unjammed and 3.33 deg during the
+  jam (3.53 before it), so the jam costs nothing for tracking, as in the
+  simulation. Prediction error of the filter during the jam 3.10 deg RMS
+  (9.8 deg max), against about 2.1 deg in the simulation: the rig's model
+  error is larger than the simulated noise (one-step prediction 1.4-1.6 deg
+  against 0.85). Max angle 14.6 deg, constraint holdover censored >= 15 s.
+  The board runs exactly the offline copy of the controller (u difference
+  0.005 PWM).
+- MPC solved on the PC over WiFi: same picture (tracking 3.37 unjammed,
+  3.94 / 3.95 before / during the jam, prediction error 3.42 deg, max 11.4
+  deg, censored >= 15 s). Method caveats for the paper: the board's samples
+  reach the PC in pairs about every 20 ms, so u is updated about every 20 ms
+  and applied 3-4 samples (30-40 ms) after the angle it was computed from,
+  while the MPC assumes 1 sample. The filter uses the u the board reports it
+  applied, so the estimate stays correct. TCP needed Nagle switched off
+  (tcpclient 'EnableTransferDelay' false); without it the motors cut out for
+  up to 1.9 s. Runs with any motor cut-out (no packet for 0.2 s) are invalid;
+  one WiFi dropout of 1.4 s spoiled a run even with Nagle off.
+- Fresh battery, first MPC run with the y0 measurement (20 Dec 14:04): y0 at
+  u = 0 was 21.35 deg, 7.3 deg above the 19 Dec value. So the rig now works
+  around a different point of the arm's nonlinear curve (gravity torque grows
+  with the angle) than the one ARX1 was identified at: one more source of
+  rig model error. The run itself was invalid: two WiFi dropouts of 1.1 and
+  1.4 s cut the motors (9.4 % of the run). The phone hotspot is the weak link
+  for the PC-in-the-loop MPC; the LQG runs on the board and does not need it.
+- First LQG run with the board measuring y0 (fresh battery, 20 Dec 14:42,
+  ARX1 unjammed): y0 = 21.9 deg, controller on the board identical to the
+  offline copy (u difference 1e-12 PWM), 1 sample without a packet, max angle
+  13.7 deg. Tracking 4.33 deg RMSE with the arm 2.2 deg below the reference on
+  average, and asymmetric: steps down overshoot (r -4.6 -> -9.0 deg, r -2.5 ->
+  -6.1) while steps up fall short, and the offset grows to 4.7 deg in the last
+  5 s. Likely the nonlinearity at the higher operating point (gravity torque
+  differs on the two sides) plus the battery sagging during the run. Again:
+  on the rig even ARX1 has a clear model error; without integral action it
+  shows as offset.
+- Its jammed pair (14:45, 3 min later): y0 = 17.2 deg, 4.7 deg lower than
+  3 min earlier. A fresh set loses voltage fast in its first minutes, so the
+  per-run y0 matters (the angle wobbles +-2 deg at u = 0, so one y0 is good to
+  about +-1 deg). With it the arm tracks without offset before the jam (mean
+  error 0.1 deg, RMSE 3.13 deg). During the jam: tracking 4.11 deg, prediction
+  error 3.77 deg RMS (12.4 max), and its mean wanders by +-2-4 deg over 3 s
+  windows: a slow disturbance (thrust drift, nonlinearity) that the model
+  does not have, so the predictor drifts with it. Max angle 11.8 deg,
+  constraint holdover censored >= 15 s.
+- The drift-from-twin holdover (item 6, simulation) does not carry over to
+  the rig: two rig runs never share the noise, and these two already differ
+  by 4.6 deg RMS before the jam. On the rig, report constraint holdover, the
+  prediction error during the jam, and tracking before vs during the jam in
+  the same run.
+- MPC rig retry (20 Dec 15:43-15:48, ARX1 unjammed, same script and build):
+  the WiFi link got steadily worse through the afternoon (gaps > 100 ms per
+  run: 1, 4, 8, 43, 50; motors off 0, 0, 9, 34, 36 %), with the PC solve time
+  unchanged (2 ms) and charger, power mode, Low Power Mode and OneDrive ruled
+  out. MPC rig runs stopped there. For the paper: MPC results from simulation;
+  the two valid ARX1 MPC rig runs (13:06, 13:11, 08.5_..._MPC_as_bonus/runs/valid) only as a
+  feasibility check of PC-in-the-loop MPC with ~35 ms delay. A direct link
+  (laptop as hotspot) would be the fix for future work.
+- DECIDED (Sigurd, 20 Dec 16:05): the rig MPC result is the ARX1 pair
+  13:06 / 13:11 (ARX1_nojam_s301_N1_261220_130654, ARX1_jam_s301_N1_261220_131137,
+  08.5_..._MPC_as_bonus/runs/valid), the only valid MPC rig runs; everything else about MPC comes
+  from the simulation. That pair is usable with caveats: old battery, y0 from
+  the 19 Dec ID run (no per-run y0), u updated about every 20 ms with 30-40 ms
+  delay. It was made on the same battery state as the ARX1 LQG pair 12:37 /
+  12:44, so those two pairs can be compared directly: LQG tracking 3.53 / 3.33
+  deg before / during the jam, prediction error 3.10 deg; MPC 3.94 / 3.95 deg,
+  3.42 deg; both censored >= 15 s (max angle 14.6 / 11.4 deg).
+- Invalid MPC rig runs (motors cut out, do not use; moved to runs/invalid): 125946 and 130146 (Nagle
+  still on), 140429, 154347, 154814, 160143 (0.4 % off), 160341 (1.0 % off).
+  The last two, on a second phone's hotspot, were close but still had
+  cut-outs of 0.25-0.3 s.
+- These ARX1 runs are before the per-run y0 measurement (item 9): redo them
+  with ARX2/ARX3 on one battery set for the comparison across models.
+
+## 11. LQG on the rig for ARX1-ARX3, jammed and unjammed (step 8.5, 20 Dec 14:42-15:04)
+
+Six runs on one fresh battery set, seed 301, jam 10-25 s, y0 measured by the
+board at the start of each run, one run per condition (runs/ARX*_s301_261220_14*
+and _15*). All six valid: controller on the board = offline copy, one sample
+without a packet, no saturation (max |u| 7-9 PWM).
+
+| Model | y0 [deg] nojam / jam | tracking 0.5-10 s / 10-25 s, jammed run [deg] | prediction error before / during jam [deg] | max angle nojam / jam [deg] | settled angle / reference |
+|---|---|---|---|---|---|
+| ARX1 | 21.9 / 17.2 | 3.13 / 4.11 | 1.30 / 3.77 (max 12.4) | 13.7 / 11.8 | 1.10 / 0.92 |
+| ARX2 | 13.8 / 17.7 | 3.53 / 4.44 | 2.13 / 4.05 (max 14.8) | 15.0 / 15.2 | 1.26 / 0.90 |
+| ARX3 | 13.7 / 15.8 | 3.79 / 3.78 | 2.96 / 3.46 (max 14.0) | 18.2 / 18.4 | 2.03 / 1.83 |
+
+(Settled angle / reference: slope of the mean angle in the last 0.5 s of each
+hold against the reference step, nojam / jam run.)
+
+Research question 1 (how long within constraints under the jam):
+- ARX1 and ARX2: no limit broken, constraint holdover censored >= 15 s.
+- ARX3: the limit (17.2 deg) is broken 2.25 s after the jam starts (12.25 s,
+  peak 18.4 deg), but the unjammed run breaks it at the same reference step
+  (11.77 s, peak 18.2 deg). The step of +4.5 deg at 10.8 s peaks at about
+  4x the reference (18 deg). So the failure comes from the model, not from the jam:
+  the same pattern as the simulation ladder (item 8), where poor models fail
+  with or without the jam.
+
+Research question 2 (does it depend on model quality):
+- Yes, but through the unjammed loop: ARX3 (DC ratio 0.61) makes the LQG push
+  about twice as hard as needed (settled angle 1.8-2.0 x the reference, the
+  simulation predicts 1/0.61 = 1.6 x), and that uses up the margin to the
+  limit. ARX1 and ARX2 settle at 0.9-1.3 x.
+- The filter's prediction error during the jam is about the same for all three
+  on the rig (3.5-4.1 deg RMS), unlike the simulation (2.1 / 2.2 / 2.9 deg).
+  On the rig a slow thrust drift that no model contains dominates it. Before
+  the jam the ordering is clear (1.3 / 2.1 / 3.0 deg): ARX3's one-step
+  prediction is already as poor as its jammed prediction, so the jam costs
+  ARX3 the least (+0.5 deg against +2.5 for ARX1).
+- Tracking: the jam adds about 1 deg for ARX1 and ARX2 and nothing for ARX3.
+
+Caveats for the paper:
+- One run per condition: differences under about 1 deg are within run-to-run
+  spread. The two ARX1 unjammed runs on the old battery already differed by
+  0.5 deg in tracking.
+- The battery moved y0 from 21.9 to 13.7 deg over 20 min and not monotonically;
+  the y0 measurement itself is good to about +-1-2 deg (the arm wobbles at
+  u = 0). The unjammed runs of ARX2 and ARX3 have a mean offset of -2 to -4 deg
+  before 10 s, the jammed runs only 0.1-0.9 deg, so compare tracking within a
+  run (before vs during the jam), not across runs.
+- The rig runs around 14-22 deg instead of 14 deg, so even ARX1 has model error
+  (item 10).
+- More seeds (e.g. 302, 303) per model would turn the one-run numbers into a
+  spread; the ARX3 failure is the robust finding (both runs, 1 deg over the
+  limit).
+
+## 12. Three short analytical results that explain the simulation (Section IV-B draft)
+
+Computed from the impulse response g_j = C A^(j-1) B of ARX1.mat (the
+simulated plant), with the input disturbance x+ = A x + B (u + d),
+sigma_d = 14.86 PWM. Written up in Section_4_v1.tex (IV-B, Results 1-3).
+
+- Input authority: sum|g_j| = 1.13 deg/PWM, so with |u| <= 15 the input
+  alone can move the angle at most 16.9 deg, below the 17.2 deg limit. A
+  violation always needs a disturbance contribution of the same sign, and
+  that contribution is the same in every configuration, jammed or not. This
+  is why no simulated run on ARX1-3 ever broke the limit.
+- Floor on the jammed prediction error: while jammed, u no longer depends on
+  future disturbances, so E[eps^2] >= sigma_d^2 * sum_{j<=n} g_j^2, which tends
+  to (2.17 deg)^2 (92 % of it after 0.5 s). Averaged over a 15 s jam this
+  predicts 2.14 deg; step 8 gives 2.12 deg for ARX1. No estimator without
+  measurements can do better, for any model or controller. Model error adds
+  a term that, for a near-constant input, is (1 - kappa) * DC gain * u, so the
+  DC-gain error predicts the jammed error better than the fit (ladder: corr
+  0.89 vs -0.83).
+- Drift needs a change of input: twins share x0, d and v, so
+  |theta - theta_nom| <= sum|g_j| * max|u - u_nom|. A drift of delta deg
+  needs the jammed input to differ from the twin's by at least 0.89*delta PWM.
+  Drift therefore measures how much the controller acts on the measurements
+  the jam removes, not model quality (ARX3 drifts least). A jam-caused limit
+  violation needs the twin to come within the drift of the limit, which
+  matches the ladder (jam-caused peaks 17.19-17.46 deg, twins 16.32-17.07).
+
+These are exact for the simulation (plant = ARX1) and only approximate on
+the rig (nonlinear arm, operating point moves with the battery).
+
+Rig caveat found while writing the results (adds to item 11): in the same
+10-25 s window the unjammed runs had tracking RMSE 4.31 / 3.97 / 4.78 deg
+(ARX1/2/3) against 4.11 / 4.44 / 3.78 deg in the jammed runs. Within a run
+the jam adds at most 1 deg, which is the same size as the run-to-run
+differences (unjammed runs had mean offsets of 2-4 deg before the jam). The
+paper should say the rig jam effect on tracking is within the run-to-run
+spread, and that more seeds would be needed to resolve it.
+
+## 13. MPC on the rig: one valid pair, used as a feasibility check (20 Dec)
+
+Only ARX1_nojam_s301_N1_261220_130654 and ARX1_jam_s301_N1_261220_131137
+(08.5_Jamming_Hardware_MPC_as_bonus/runs/valid/) are valid: longest input gap
+13 samples, motors never stopped. The other seven runs (runs/invalid/) had
+input gaps of 20 samples (0.2 s) or more, which stops the motors: two before
+Nagle was switched off, five later attempts with the per-run y0 calibration on
+two different phone hotspots (14:04, 15:43, 15:48, 16:01, 16:03).
+
+The valid pair is on the first battery with y0 = 14.09 deg from the ID run,
+so it is compared with the LQG pair on the same battery and y0
+(08.5_Jamming_Hardware/runs ARX1 123746 / 124419), all windows from 2 s:
+
+| | LQG N | LQG J | MPC N | MPC J |
+|---|---|---|---|---|
+| tracking RMSE 2-10 s (deg) | 4.24 | 3.53 | 3.42 | 3.73 |
+| tracking RMSE 10-25 s (deg) | 4.02 | 3.33 | 3.19 | 3.95 |
+| prediction error in jam (deg) | - | 3.10 | - | 3.42 |
+| max angle (deg) | 14.9 | 14.6 | 10.2 | 11.4 |
+
+Both keep the limit through the 15 s jam (censored). The jam/no-jam tracking
+difference in the same window is -0.69 deg (LQG) and +0.76 deg (MPC): within
+run-to-run spread. The paper (Section_4_v1, Table V) uses this pair as a
+feasibility check only; the MPC comparison rests on the simulation. The rig MPC
+also differs from the simulated one: u updated about every 20 ms with 30-40 ms
+round-trip delay (item 10).

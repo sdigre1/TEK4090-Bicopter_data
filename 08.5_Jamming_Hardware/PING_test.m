@@ -1,4 +1,4 @@
-IPADRR = '172.20.10.2';
+IPADRR = '172.20.10.12';
 
 % 1) Is the board on the Wi-Fi?
 [~, out] = system("ping -n 3 -w 1000 " + IPADRR);
