@@ -17,6 +17,7 @@ then runs prediction only (the model-based holdover of step 9).
   `jamming_mask(t, jam_start, Inf)`, so a jam lasts until the end of the run.
   Turn it on with `run_jamming = true` in `run_comparison.m` (`jam_start = 5` s).
 
-Next (step 9): add a baseline estimator (for example, hold the last valid
-measurement) to `Test_Kalman_Filter_Jam.m` and to the closed loop, on the same
-plant, noise and jam schedule, so that only the estimator differs.
+`run_jamming_comparison.m` runs the closed-loop comparison with the jam and an
+unjammed twin per run (two holdover measures). Step 9
+(`09_Holdover_and_baseline/run_baseline_comparison.m`) adds the baseline
+estimator (hold the last valid measurement) on the same plant, noise and jam.

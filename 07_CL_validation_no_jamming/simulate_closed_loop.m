@@ -1,5 +1,19 @@
 function sim = simulate_closed_loop(model_name, ...
-    controller_type, jam_start, Seed)
+    controller_type, jam_start, Seed, estimator)
+% estimator (optional, step 9): what the Kalman filter does while jammed.
+%   "predictor" (default) model-based holdover: predict with the model only
+%                         (04_Kalman_Filter/Kalman_Filter_Predictor.m)
+%   "hold"                baseline: feed the filter the last valid
+%                         measurement as if it were new
+% measurement_available always marks the jam itself, so the holdover
+% functions see the same jam for both estimators.
+
+if nargin < 5 || isempty(estimator)
+    estimator = "predictor";
+end
+estimator = string(estimator);
+assert(any(estimator == ["predictor" "hold"]), ...
+    'estimator must be "predictor" or "hold".');
 
 %% Random seed
 
@@ -180,6 +194,8 @@ measurement_available(~jamming_mask(t, jam_start, Inf)) = false;   % 08_Jamming/
 
 %% Closed-loop simulation
 
+y_last = NaN;   % last valid measurement (used by the "hold" baseline)
+
 for k = 1:N
 
 
@@ -221,7 +237,21 @@ for k = 1:N
 
     % Kalman filter / predictor
 
-    if k > 1
+    if measurement_available(k)
+
+        y_last = y_meas(k);
+
+    end
+
+    if k > 1 && ~measurement_available(k) && estimator == "hold" && ~isnan(y_last)
+
+        % Baseline: correct towards the frozen last measurement
+        [x_hat,P,y_est(k)] = Kalman_Filter_Predictor( ...
+            A,B,C,D,Q,R,x_hat,P, ...
+            u(k-1),0,y_last, ...
+            true);
+
+    elseif k > 1
 
         [x_hat,P,y_est(k)] = Kalman_Filter_Predictor( ...
             A,B,C,D,Q,R,x_hat,P, ...
@@ -344,6 +374,8 @@ sim.t = t;
 sim.r = r;
 
 sim.jam_start = jam_start;
+
+sim.estimator = estimator;
 
 sim.x_true = x_true;
 

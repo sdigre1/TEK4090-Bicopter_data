@@ -10,7 +10,7 @@ identified model?
 
 ## Structure
 
-One folder per step of the project plan. Status as of 19 Dec 2026.
+One folder per step of the project plan. Status as of 20 Dec 2026. Run order: [`TUTORIAL_how_to_run_the_github_repo.md`](TUTORIAL_how_to_run_the_github_repo.md).
 
 | Step | Folder | Contents | Status |
 |---|---|---|---|
@@ -23,7 +23,8 @@ One folder per step of the project plan. Status as of 19 Dec 2026.
 | 6 MPC | [`06_MPC_Controller/`](06_MPC_Controller/) | `create_mpc.m`, test and tuning scripts, tuning results | Done (simulation, old noise) |
 | 7 Closed loop without attacks | [`07_CL_validation_no_jamming/`](07_CL_validation_no_jamming/) | `simulate_closed_loop.m`, `validate_closed_loop.m`, `run_comparison.m`, nominal results | Done (simulation, old noise) |
 | 8 Jamming | [`08_Jamming/`](08_Jamming/) | `jamming_mask.m` (used by every script that jams), `Test_Kalman_Filter_Jam.m` (open-loop filter test in a jam). Closed-loop jamming runs in `simulate_closed_loop.m` | Partial |
-| 9 Model-based holdover and baseline estimator | [`09_Holdover_and_baseline/`](09_Holdover_and_baseline/) | README: the baseline estimator is missing | Partial |
+| 8.5 Jamming on the rig | [`08.5_Jamming_Hardware/`](08.5_Jamming_Hardware/) | LQG with the angle jammed on the rig: `make_hw_lqg.m`, `Bicopter_LQG_jam.slx` (edited copy of `Bicopter_ClosedLoop_SS.slx`), `run_hw_jam_test.m` | Ready, not tested on the rig |
+| 9 Model-based holdover and baseline estimator | [`09_Holdover_and_baseline/`](09_Holdover_and_baseline/) | `run_baseline_comparison.m`: Kalman predictor against a hold-last-measurement baseline (`simulate_closed_loop(..., "hold")`) | In progress |
 | 10 Holdover time, model uncertainty | [`10_Holdover_time_uncertainty/`](10_Holdover_time_uncertainty/) | `calculate_holdover_time.m`, jamming results | Partial |
 
 The identified models live in step 1's folder,
