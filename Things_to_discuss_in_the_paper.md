@@ -535,3 +535,25 @@ run-to-run spread. The paper (Section_4_v1, Table V) uses this pair as a
 feasibility check only; the MPC comparison rests on the simulation. The rig MPC
 also differs from the simulated one: u updated about every 20 ms with 30-40 ms
 round-trip delay (item 10).
+
+## 14. Impulse-response error eta_g (Table I), now computed in the repo (20 Dec)
+
+02_ARX_quality_models/Compute_impulse_error.m computes eq. (8) from the saved
+A, B, C of each model against ARX1 (5000 samples, the tail is negligible;
+checked in Python on the same .mat files):
+
+| | ARX1 | ARX2 | ARX3 |
+|---|---|---|---|
+| eta_g | 0 | 0.917 | 1.485 |
+| kappa | 1 | 1.049 | 0.612 |
+
+- Table I says 1.49 for ARX3; 1.485 rounds to **1.48**. ARX2 (0.92) and kappa
+  match. Fix Table I (Section_3_v1.tex) to 1.48.
+- eta_g > 1 for ARX3 means the summed error in its impulse response is larger
+  than ARX1's whole impulse response, although the fit is still 50 %: eta_g
+  punishes the high-frequency part (ARX2/3 have 15-30 dB more gain above
+  3 Hz, item 1) that the fit hardly sees.
+- Ladder (51 models, mean per noise level): eta_g 0.39 (alpha 0.25, fit 84 %),
+  0.96 (0.75, 67 %), 1.47 (1.5, 56 %), 1.82 (2, 47 %), 2.50 (3, 33 %).
+  Correlation with fit -0.89, with |kappa - 1| 0.81. Could be used as a third
+  quality axis in the ladder results, but the paper already has fit and kappa.
