@@ -95,6 +95,19 @@ HW = struct('A',Ac, 'B',Bc, 'C',Cc, 'D',Dc, 'y0',y0, 'u0',u0, ...
     'Ts',M.Ts, 'u_max',15, 'theta_max',0.3, 'created',string(datetime('now')));
 save(fullfile(here, "hw_lqg_" + model_name + ".mat"), 'HW');
 
+
+%% Short build folder
+% The repo path is ~175 characters, so Simulink's build files under
+% slprj/ pass the Windows 260-character limit. Build in C:\sl_build instead
+% (only for this MATLAB session; run this script again after a restart).
+if ispc
+    build_dir = 'C:\sl_build';
+    Simulink.fileGenControl('set', 'CacheFolder', build_dir, ...
+        'CodeGenFolder', build_dir, 'createDir', true);
+    fprintf('Simulink build folder set to %s\n', build_dir);
+end
+
+
 fprintf('HW controller for %s (Kalman filter "%s"), %d states.\n', model_name, kf_mode, nx);
 fprintf('  Nbar = %.4g, |K| = %.4g, |Lf| = %.4g\n', Nbar, norm(K), norm(Lf));
 fprintf('  Operating point y0 = %.2f deg (mean of %s)\n', rad2deg(y0), id_run);

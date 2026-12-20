@@ -45,6 +45,9 @@ Configuration Parameters (the .slx then stores the password).
 
 ## Running
 
+0. Repo path too long for the Simulink build (Windows 260 characters): first run
+   `Simulink.fileGenControl('set','CacheFolder','C:\sl_build','CodeGenFolder','C:\sl_build','createDir',true)`
+   in the Command Window (once per MATLAB session).
 1. Open `Bicopter_MPC_pc.slx`, set WiFi and COM port, Build, Deploy & Start
    (USB). Unplug USB, battery on, read the IP in the Diagnostic Viewer. One
    build serves all three models, because the model lives on the PC.

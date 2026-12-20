@@ -50,7 +50,9 @@ pushing it to GitHub.
 
 ## Running
 
-1. `make_hw_lqg.m` with `model_name = "ARX1"` (puts `HW` in the workspace).
+1. `make_hw_lqg.m` with `model_name = "ARX1"` (puts `HW` in the workspace and
+   moves Simulink's build folder to `C:\sl_build`, because the repo path is too
+   long for the build files).
 2. Open `Bicopter_LQG_jam.slx`, set WiFi and COM port, Build, Deploy & Start
    (USB). Unplug USB, battery on, read the IP in the Diagnostic Viewer.
 3. `run_hw_jam_test.m` with that IP and `run_jam = false` (rig baseline),

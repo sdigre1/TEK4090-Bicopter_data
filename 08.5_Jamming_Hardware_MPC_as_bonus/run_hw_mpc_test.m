@@ -81,13 +81,31 @@ qp_fail = false(n,1);
 
 %% Run on the rig (keep clear of the propellers)
 
+% Warm-up: the first mpcmove call is much slower than the rest, do it now
+xw = mpcstate(mpcobj);
+for i = 1:3, mpcmove(mpcobj, xw, [], 0); end
+tw = tic;  mpcmove(mpcobj, xw, [], 0);
+fprintf('MPC warm-up done, one solve takes %.1f ms.\n', 1000*toc(tw));
+
+out_dir = fullfile(here, 'runs');
+if ~isfolder(out_dir), mkdir(out_dir); end
+tags = ["nojam" "jam"];
+base = fullfile(out_dir, sprintf('%s_%s_s%d_N%d_%s', model_name, tags(run_jam+1), seed, N_hold, ...
+    char(datetime('now','Format','yyMMdd_HHmmss'))));
+meta = struct('model_name',model_name, 'seed',seed, 'run_jam',run_jam, 'jam_start',jam_start, ...
+    'T_run',T_run, 'T_init',T_init, 'N_hold',N_hold, 'theta_max',theta_max, 'y0',y0, 'IP',IPADRR);
+
 fprintf('%s MPC on the PC, seed %d, jam %s, N_hold %d: %.0f s run starts now.\n', ...
     model_name, seed, string(run_jam), N_hold, (n)*Ts);
-tcp = tcpclient(IPADRR, 25000, 'Timeout', 2);
+% EnableTransferDelay false switches off Nagle's algorithm: without it the PC
+% holds back each 4-byte packet until the last one is acknowledged, which
+% (with the board's delayed ACKs) gave bursts and gaps of up to 1.4 s.
+tcp = tcpclient(IPADRR, 25000, 'Timeout', 2, 'EnableTransferDelay', false);
 pause(0.5); flush(tcp);
 write(tcp, single(0), 'single');             % first packet: motors on at u = 0
 
 x_hat = zeros(nx,1);  P = eye(nx);  j = 0;  j_sent = 0;  t0 = tic;
+try
 while j < n
     % read one sample (blocking), then any others already waiting
     got = 0;
@@ -124,7 +142,18 @@ while j < n
         u_sent(j) = u_new;  j_sent = j;
     end
 end
+catch err
+    clear tcp
+    save(base + "_raw.mat", 'y_abs','u_app','miss','en','y_hat','u_sent','t_pc', ...
+        'solve_ms','qp_fail','t','r','jam','j','meta','base');
+    fprintf(2, 'Run stopped at sample %d of %d: %s\nPartial log saved in %s_raw.mat\n', ...
+        j, n, err.message, base);
+    rethrow(err);
+end
 clear tcp                                    % no more packets: motors stop after 0.2 s
+% raw log first, so an error in the analysis below loses nothing
+save(base + "_raw.mat", 'y_abs','u_app','miss','en','y_hat','u_sent','t_pc', ...
+    'solve_ms','qp_fail','t','r','jam','j','meta','base');
 
 
 %% Results
@@ -137,6 +166,8 @@ rmse = @(e) rad2deg(sqrt(mean(e.^2, 'omitnan')));
 pre = ref & ~jam;  dj = ref & jam;
 fprintf('\nTracking RMSE: before jam %.2f deg, during jam %.2f deg\n', ...
     rmse(r(pre) - y(pre)), rmse(r(dj) - y(dj)));
+fprintf('Mean tracking error (r - angle): before jam %.2f deg, during jam %.2f deg\n', ...
+    rad2deg(mean(r(pre) - y(pre), 'omitnan')), rad2deg(mean(r(dj) - y(dj), 'omitnan')));
 fprintf('Prediction error during jam: RMS %.2f deg\n', rmse(y(dj) - y_hat(dj)));
 fprintf('Max |angle - y0| %.1f deg, max |u| %.1f PWM\n', rad2deg(max(abs(y(ref)))), max(abs(u_app(ref))));
 
@@ -153,6 +184,14 @@ fprintf('Delay of late replies: median %.0f, max %.0f samples. Longest gap witho
     median(delay(delay > 1)), max(delay), max(miss(ref)));
 fprintf('MPC solve time: median %.1f ms, max %.1f ms. QP failures: %d\n', ...
     median(solve_ms,'omitnan'), max(solve_ms), nnz(qp_fail));
+dt_pc = diff(t_pc(~isnan(t_pc)));
+fprintf('PC read interval: median %.1f ms, 90 %% %.1f ms, max %.0f ms (board sends every 10 ms)\n', ...
+    1000*median(dt_pc), 1000*prctile(dt_pc, 90), 1000*max(dt_pc));
+off = ref & miss >= 20;
+fprintf('Motors off (no packet for 20 samples): %d samples, %.1f %% of the run\n', nnz(off), 100*mean(off(ref)));
+if any(off)
+    fprintf(2, 'Motors stopped during the run: not a valid MPC run.\n');
+end
 viol = abs(y) > theta_max & ref;
 if isempty(k0)
     fprintf('No jam in this run.\n');
@@ -170,16 +209,9 @@ end
 
 %% Save and plot
 
-out_dir = fullfile(here, 'runs');
-if ~isfolder(out_dir), mkdir(out_dir); end
-tags = ["nojam" "jam"];
-base = fullfile(out_dir, sprintf('%s_%s_s%d_N%d_%s', model_name, tags(run_jam+1), seed, N_hold, ...
-    char(datetime('now','Format','yyMMdd_HHmmss'))));
 T = table(t, r, y_abs, y, y_hat, u_app, u_sent, double(jam), miss, en, t_pc, solve_ms, ...
     'VariableNames', {'t_s','r_rad','y_abs_rad','y_rad','y_hat_rad','u_applied','u_sent','jam','missed','en','t_pc_s','solve_ms'});
 writetable(T, base + ".csv");
-meta = struct('model_name',model_name, 'seed',seed, 'run_jam',run_jam, 'jam_start',jam_start, ...
-    'T_run',T_run, 'T_init',T_init, 'N_hold',N_hold, 'theta_max',theta_max, 'y0',y0, 'IP',IPADRR);
 save(base + ".mat", 'T', 'meta');
 
 fig = figure('Color','w','Name',char(model_name + " rig MPC jam test"));

@@ -24,3 +24,8 @@ dryrun/
 
 # Full closed-loop simulations (~100 MB, over GitHub's limit); summaries are committed
 *_full.mat
+
+# Simulink build output
+slprj/
+*_ert_rtw/
+*.slxc

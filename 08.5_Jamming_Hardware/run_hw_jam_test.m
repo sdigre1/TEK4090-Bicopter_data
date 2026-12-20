@@ -9,6 +9,8 @@
 % r = value - 10*jam. During the jam the angle is still measured and logged
 % (it is the truth), only the controller does not see it.
 % Saves runs/<model>_<jam|nojam>_s<seed>_<stamp>.mat/.csv and a figure.
+% The raw log is saved first (_raw.mat). To analyse a run again without the
+% rig, set reanalyse = true (uses D in the workspace, or raw_file).
 % Untested on the rig (20 Dec).
 
 clc;
@@ -22,6 +24,9 @@ run_jam    = true;            % false: same reference without jamming
 jam_start  = 10;              % [s] (simulation: 5 s; here 10 s to let the motors settle)
 dur        = 2500;            % samples (25 s: 15 s jammed, as in the simulation)
 theta_max  = 0.3;             % [rad] angle limit around y0, as in the simulation
+reanalyse  = false;           % true: no rig run, analyse the last run again
+                              % (D still in the workspace, or raw_file below)
+raw_file   = "";              % e.g. "runs/ARX1_nojam_s301_261220_123456_raw.mat"
 
 
 %% Paths and controller
@@ -46,18 +51,47 @@ r_sent = r + 10*jam;
 
 %% Run on the rig (keep clear of the propellers)
 
-fprintf('%s, seed %d, jam %s: %d s run starts now.\n', model_name, seed, ...
-    string(run_jam), round(dur*Ts));
-tcp = tcpclient(IPADRR, 25000, 'Timeout', 60);
-flush(tcp);
-write(tcp, r_sent, 'single');
-en = 0;
-while en == 0                       % wait until the board starts streaming
-    dat = read(tcp, 4, 'double');
-    en  = dat(4);
+out_dir = fullfile(here, 'runs');
+if ~isfolder(out_dir), mkdir(out_dir); end
+tags = ["nojam" "jam"];
+meta = struct('model_name',model_name, 'seed',seed, 'run_jam',run_jam, 'jam_start',jam_start, ...
+    'dur',dur, 'theta_max',theta_max, 'IP',IPADRR);
+
+if reanalyse
+    if strlength(raw_file) > 0
+        L = load(fullfile(here, raw_file));  D = L.D;  meta = L.meta;  base = L.base;
+        if meta.model_name ~= model_name || meta.run_jam ~= run_jam || meta.seed ~= seed
+            error('Set model_name, seed and run_jam as in %s.', raw_file);
+        end
+    elseif exist('D', 'var') && exist('base', 'var') && numel(D) == 4*dur
+        fprintf('Analysing the last run again (D in the workspace).\n');
+    elseif exist('D', 'var') && numel(D) == 4*dur
+        base = fullfile(out_dir, sprintf('%s_%s_s%d_%s', model_name, tags(run_jam+1), seed, ...
+            char(datetime('now','Format','yyMMdd_HHmmss'))));
+        save(base + "_raw.mat", 'D', 'meta', 'base');
+        fprintf('Analysing the last run again (D in the workspace), raw log saved.\n');
+    else
+        error('No run to analyse: D is not in the workspace and raw_file is empty.');
+    end
+else
+    base = fullfile(out_dir, sprintf('%s_%s_s%d_%s', model_name, tags(run_jam+1), seed, ...
+        char(datetime('now','Format','yyMMdd_HHmmss'))));
+    fprintf('%s, seed %d, jam %s: %d s run starts now.\n', model_name, seed, ...
+        string(run_jam), round(dur*Ts));
+    tcp = tcpclient(IPADRR, 25000, 'Timeout', 60);
+    flush(tcp);
+    write(tcp, r_sent, 'single');
+    en = 0;
+    while en == 0                       % wait until the board starts streaming
+        dat = read(tcp, 4, 'double');
+        en  = dat(4);
+    end
+    D = read(tcp, 4*dur, 'double');
+    clear tcp
+    save(base + "_raw.mat", 'D', 'meta', 'base');    % raw log first, so a later error loses nothing
 end
-D = read(tcp, 4*dur, 'double');
-clear tcp
+
+D = D(:);                           % column vectors from here on
 y_abs = D(1:4:end);  u = D(2:4:end);  r_log = D(3:4:end);  en = D(4:4:end);
 
 
@@ -83,16 +117,25 @@ r_dec = r_log - 10*jam_log;
 ok   = en(:) == 1;
 k0   = find(jam_log, 1, 'first');
 viol = abs(y) > theta_max & ok;
-pre  = ok & ~jam_log;  dur_j = ok & jam_log;
+t_settle = 2;                       % [s] the arm starts on its rest, ~10 deg below y0
+pre  = ok & ~jam_log & t >= t_settle;  dur_j = ok & jam_log;
 rmse = @(e) rad2deg(sqrt(mean(e.^2)));
-fprintf('\nTracking RMSE: before jam %.2f deg, during jam %.2f deg\n', ...
-    rmse(r_dec(pre) - y(pre)), rmse(r_dec(dur_j) - y(dur_j)));
+fprintf('\nTracking RMSE (from %g s): before jam %.2f deg, during jam %.2f deg\n', ...
+    t_settle, rmse(r_dec(pre) - y(pre)), rmse(r_dec(dur_j) - y(dur_j)));
+fprintf('Mean tracking error (r - angle): before jam %.2f deg, during jam %.2f deg\n', ...
+    rad2deg(mean(r_dec(pre) - y(pre))), rad2deg(mean(r_dec(dur_j) - y(dur_j))));
+fprintf('One-step prediction error before the jam (filter sees the angle): RMS %.2f deg\n', ...
+    rmse(y(pre) - y_hat(pre)));
 fprintf('Prediction error of the filter during jam: RMS %.2f deg, max %.2f deg\n', ...
     rmse(y(dur_j) - y_hat(dur_j)), rad2deg(max(abs(y(dur_j) - y_hat(dur_j)))));
 fprintf('Max |angle - y0| %.1f deg, max |u| %.1f PWM, en = 0 samples %d\n', ...
     rad2deg(max(abs(y(ok)))), max(abs(u(ok))), nnz(~ok));
-fprintf('u logged vs reconstructed (before saturation): max diff %.2g PWM\n', ...
-    max(abs(u(ok) - min(max(u_check(ok), -HW.u_max), HW.u_max))));
+% The board's controller runs before the log starts, so its state is not zero
+% at k = 1 while the offline copy starts from zero; the difference dies out
+% in ~0.2 s. After that the two must agree.
+chk = ok & t >= 0.5;
+fprintf('u logged vs reconstructed (after 0.5 s): max diff %.2g PWM (should be ~0.1 or less)\n', ...
+    max(abs(u(chk) - min(max(u_check(chk), -HW.u_max), HW.u_max))));
 if isempty(k0)
     fprintf('No jam in this run.\n');
 elseif any(viol(1:k0-1))
@@ -109,16 +152,9 @@ end
 
 %% Save and plot
 
-out_dir = fullfile(here, 'runs');
-if ~isfolder(out_dir), mkdir(out_dir); end
-tags = ["nojam" "jam"];
-base = fullfile(out_dir, sprintf('%s_%s_s%d_%s', model_name, tags(run_jam+1), seed, ...
-    char(datetime('now','Format','yyMMdd_HHmmss'))));
 T = table(t, r_dec, y_abs, y, y_hat, u, u_check, double(jam_log), en, ...
     'VariableNames', {'t_s','r_rad','y_abs_rad','y_rad','y_hat_rad','u','u_check','jam','en'});
 writetable(T, base + ".csv");
-meta = struct('model_name',model_name, 'seed',seed, 'run_jam',run_jam, 'jam_start',jam_start, ...
-    'dur',dur, 'theta_max',theta_max, 'IP',IPADRR);
 save(base + ".mat", 'T', 'HW', 'meta');
 
 fig = figure('Color','w','Name',char(model_name + " rig jam test"));
