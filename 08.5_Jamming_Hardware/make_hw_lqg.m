@@ -74,6 +74,8 @@ assert(all(abs(eig(Ac)) < 1), 'Controller matrix Ac is unstable.');
 [~, id_run] = fileparts(string(M.info.file_id));   % run name without extension
 D_id = load(fullfile(root,'00_Collect_IO_data', id_run + ".mat"));
 y0 = mean(D_id.y);                       % [rad], about 14 deg for the +-15 runs
+% Only a fallback: since 20 Dec the board measures y0 itself at the start of
+% every run (u = 0, see run_hw_jam_test.m), because the battery moves it.
 u0 = mean(D_id.u);                       % [PWM], about 0.6: neglected
 
 
@@ -110,7 +112,7 @@ end
 
 fprintf('HW controller for %s (Kalman filter "%s"), %d states.\n', model_name, kf_mode, nx);
 fprintf('  Nbar = %.4g, |K| = %.4g, |Lf| = %.4g\n', Nbar, norm(K), norm(Lf));
-fprintf('  Operating point y0 = %.2f deg (mean of %s)\n', rad2deg(y0), id_run);
+fprintf('  Fallback y0 = %.2f deg (mean of %s); the board measures y0 at the start of each run\n', rad2deg(y0), id_run);
 fprintf('  Closed loop with ARX1 as plant: largest pole %.4f, DC gain r -> y %.3f\n', rho, dc_r_to_y);
 fprintf('Now Build, Deploy & Start Bicopter_LQG_jam.slx (it reads HW from the workspace),\n');
 fprintf('then run run_hw_jam_test.m with model_name = "%s".\n', model_name);
