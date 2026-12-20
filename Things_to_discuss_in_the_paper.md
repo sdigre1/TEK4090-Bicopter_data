@@ -200,3 +200,41 @@ the scaling that gave NIS closest to 1 (0.87) on the real validation run
 error acts as extra process noise, so the filter must trust the measurement
 more. For the paper: report the simulation results with the measured noise and
 the hardware results with the rig scaling, and say why they differ.
+
+## 6. In simulation the jam costs almost nothing: the loops run on feedforward
+
+Step 8 (20 Dec, +-5 deg random steps, jam from 5 s to 20 s, 30 seeds): no
+angle or input violation for any model or controller, so every constraint
+holdover time is censored at 15 s. The jammed angle stays close to its
+unjammed twin (same seed and noise): median largest gap 0.5 / 0.8 / 0.35 deg
+for LQG with ARX1 / ARX2 / ARX3, 1.0 / 2.0 / 0.6 deg for MPC. Tracking RMSE
+rises by at most 0.06 deg.
+
+The jam itself works: the estimation error rises from 0.85 deg to about
+2.1 deg while jammed, the same as the open-loop jam test. The reason is that
+the measurement feedback does very little even without jamming:
+
+- Python check of the LQG loop (R_lqr = 3e-4, measured noise, ARX1 truth): DC
+  loop gain 0.07. The feedback part of u is only 0.4 PWM RMS, and it reduces
+  the disturbance wander from 2.11 deg (open loop) to 2.04 deg (3 %). ARX2/3
+  reduce it by 2 % / 1 %. ARX3 has the smallest gain (|K| 16 against 143 for
+  ARX1), so it has the least feedback to lose and drifts least.
+- Stronger feedback would not change this much: even R_lqr = 1e-7 only gets
+  the wander down to 1.71 deg, with feedback inputs up to 60 PWM.
+- The plant is open-loop stable and well damped, and the measured disturbance
+  only moves the arm about 2 deg, far inside the 17.2 deg limit. The slow part
+  (< 0.05 Hz) in the sim, 0.4 deg, is close to the rig's 0.5-0.7 deg, so this is
+  not a missing slow drift.
+
+Answer to the research questions in simulation: the closed loop stays within
+its constraints for the whole 15 s jam with every model and both controllers,
+and since the plant is stable and the wander stationary, a longer jam would not
+change that. Holdover does not depend on model quality here. Model quality
+shows up as tracking accuracy (ARX3 about 0.8 deg worse RMSE, a fixed gain
+offset from DC ratio 0.61), and that is the same with and without the jam.
+Holdover would be limited and model-dependent only for an unstable or
+marginally stable plant, a disturbance large compared with the constraint
+margin, or a loop that relies on feedback (e.g. integral action against a
+constant offset). On the rig every model is imperfect and the residual at
+0.3-1.67 Hz is about twice the simulated one (step 3, item 2), so the hardware
+jam test is where a model effect could still appear.

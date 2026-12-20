@@ -6,7 +6,7 @@
 % (its twin), so this takes about twice as long as step 7. Two holdover times:
 %   calculate_holdover_time.m   until an angle/input limit or solver failure
 %   calculate_drift_holdover.m  until the jammed angle leaves the twin's by
-%                               more than delta (1, 2, 4 deg and 3 sigma_e)
+%                               more than delta (1, 2, 3, 4, 6 deg; 3 sigma_e only for reference)
 % Results go to 10_Holdover_time_uncertainty/results/jamming_comparison.mat.
 
 %% Initialization
@@ -46,7 +46,10 @@ seeds = 301:330;
 % the jam start until the two angles differ by more than delta. Fixed
 % thresholds, plus 3 x the unjammed RMS tracking error of the ARX1 loops
 % (mean over MPC and LQG and seeds), computed after the runs.
-delta_deg = [1 2 4];
+% 3 sigma_e (~8 deg) was meant for the old corridor |r - theta|, not for drift:
+% a perfect-model predictor wanders ~2-3 deg from its twin (step 8 open-loop
+% jam test), so 8 deg is almost never reached. Read T against delta instead.
+delta_deg = [1 2 3 4 6];
 
 drift_all = cell(length(models), length(controllers), length(seeds));
 
@@ -340,7 +343,7 @@ disp(constraint_summary);
 
 fprintf('========== DRIFT HOLDOVER (jammed vs unjammed twin) ==========\n');
 fprintf('Times from jam start (%g s) until |theta_jammed - theta_unjammed| > delta; censored = never within the run.\n', jam_start);
-fprintf('3 sigma threshold: 3 x %.2f deg = %.2f deg (ARX1 unjammed RMS tracking error).\n', sigma_e, delta_3s_deg);
+fprintf('3 sigma threshold: 3 x %.2f deg = %.2f deg (ARX1 unjammed RMS tracking error; reference only, mostly censored).\n', sigma_e, delta_3s_deg);
 disp(drift_summary);
 
 
